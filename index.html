@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atlas Bíblico — As 7 Estações da Escola do Deserto</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#100800;--bg2:#1e1000;--bg3:#2c1800;
+  --sand:#c9956a;--gold:#d4a017;--gold2:#f0c040;
+  --text:#f5ebe0;--muted:#c9b89a;--border:#4a2e10;
+  --s1:#e74c3c;--s2:#e67e22;--s3:#d4a017;--s4:#27ae60;
+  --s5:#2980b9;--s6:#8e44ad;--s7:#16a085;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif}
+
+/* ── HEADER ── */
+.hdr{
+  position:fixed;top:0;left:0;right:0;height:56px;z-index:1000;
+  background:linear-gradient(90deg,#100800 0%,#2c1200 50%,#100800 100%);
+  border-bottom:1px solid var(--gold);
+  display:flex;align-items:center;gap:16px;padding:0 16px;
+}
+.hdr-title{
+  font-family:'Cinzel',serif;font-size:1rem;font-weight:700;
+  color:var(--gold2);white-space:nowrap;letter-spacing:.04em;
+}
+.hdr-sub{font-size:.72rem;color:var(--muted);white-space:nowrap}
+.hdr-divider{width:1px;height:28px;background:var(--border);flex-shrink:0}
+.station-tabs{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none}
+.station-tabs::-webkit-scrollbar{display:none}
+.stab{
+  padding:4px 10px;border-radius:20px;border:1px solid var(--border);
+  font-size:.7rem;font-weight:500;cursor:pointer;white-space:nowrap;
+  background:rgba(255,255,255,.04);color:var(--muted);
+  transition:all .2s;flex-shrink:0;
+}
+.stab:hover,.stab.active{color:#fff;border-color:currentColor}
+.btn-qa{
+  margin-left:auto;flex-shrink:0;
+  padding:6px 14px;border-radius:20px;border:1px solid var(--gold);
+  background:rgba(212,160,23,.15);color:var(--gold2);
+  font-size:.75rem;font-weight:600;cursor:pointer;
+  transition:all .2s;white-space:nowrap;
+}
+.btn-qa:hover{background:rgba(212,160,23,.3)}
+
+/* ── MAP ── */
+#map{position:fixed;top:56px;left:0;right:0;bottom:0;z-index:1}
+
+/* ── DETAIL PANEL ── */
+.panel{
+  position:fixed;top:56px;right:0;bottom:0;width:440px;z-index:500;
+  background:linear-gradient(180deg,var(--bg2) 0%,var(--bg) 100%);
+  border-left:1px solid var(--border);
+  transform:translateX(100%);transition:transform .35s cubic-bezier(.4,0,.2,1);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.panel.open{transform:translateX(0)}
+.panel-close{
+  position:absolute;top:10px;right:14px;background:none;border:none;
+  color:var(--muted);font-size:1.4rem;cursor:pointer;z-index:10;
+  line-height:1;padding:4px 8px;border-radius:4px;
+}
+.panel-close:hover{color:var(--text);background:rgba(255,255,255,.1)}
+.panel-body{overflow-y:auto;flex:1;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.panel-body::-webkit-scrollbar{width:4px}
+.panel-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* ── PANEL CONTENT ── */
+.p-banner{
+  width:100%;height:160px;object-fit:cover;display:block;
+  background:linear-gradient(135deg,var(--bg3),var(--bg2));
+}
+.p-banner-grad{
+  width:100%;height:160px;display:flex;align-items:center;justify-content:center;
+  font-size:3rem;
+}
+.p-station-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  margin:14px 16px 0;padding:4px 12px;border-radius:20px;
+  font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+}
+.p-title{font-family:'Cinzel',serif;font-size:1.15rem;font-weight:700;margin:8px 16px 2px;color:var(--gold2);line-height:1.3}
+.p-subtitle{font-size:.82rem;color:var(--muted);margin:0 16px 12px;font-style:italic}
+.p-divider{height:1px;background:var(--border);margin:4px 16px 14px}
+
+/* Video */
+.p-video-wrap{margin:0 16px 16px;border-radius:8px;overflow:hidden;aspect-ratio:16/9;background:#000}
+.p-video-wrap iframe{width:100%;height:100%;border:none}
+.p-video-thumb{
+  width:100%;height:100%;cursor:pointer;position:relative;
+  display:flex;align-items:center;justify-content:center;
+  background:#000;
+}
+.p-video-thumb img{width:100%;height:100%;object-fit:cover;opacity:.7}
+.yt-play{
+  position:absolute;width:56px;height:40px;background:rgba(180,0,0,.9);
+  border-radius:10px;display:flex;align-items:center;justify-content:center;
+  transition:background .2s;
+}
+.yt-play::after{
+  content:'';border-style:solid;border-width:10px 0 10px 20px;
+  border-color:transparent transparent transparent #fff;
+}
+.p-video-thumb:hover .yt-play{background:#c00}
+
+/* Sections */
+.p-section{margin:0 16px 16px}
+.p-section-title{
+  font-family:'Cinzel',serif;font-size:.75rem;font-weight:600;
+  text-transform:uppercase;letter-spacing:.1em;color:var(--gold);
+  margin-bottom:8px;display:flex;align-items:center;gap:6px;
+}
+.p-section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+.p-text{font-family:'Crimson Pro',serif;font-size:.95rem;line-height:1.7;color:var(--text)}
+.p-text p{margin-bottom:.7em}
+.p-text em{color:var(--gold2);font-style:italic}
+.p-text strong{color:var(--gold2)}
+
+/* Verse list */
+.verse-list{display:flex;flex-direction:column;gap:8px}
+.verse-item{
+  padding:10px 12px;background:rgba(255,255,255,.04);
+  border-radius:6px;border-left:3px solid var(--gold);
+}
+.verse-ref{
+  font-size:.72rem;font-weight:700;color:var(--gold2);
+  text-decoration:none;letter-spacing:.04em;
+}
+.verse-ref:hover{text-decoration:underline}
+.verse-text{font-family:'Crimson Pro',serif;font-size:.9rem;color:var(--muted);margin-top:3px;line-height:1.5}
+
+/* Commentary */
+.comment-item{
+  padding:10px 12px;background:rgba(255,255,255,.03);
+  border-radius:6px;border-left:3px solid var(--s6);margin-bottom:8px;
+}
+.comment-author{font-size:.72rem;font-weight:700;color:#b39ddb;margin-bottom:4px}
+.comment-source{font-size:.65rem;color:var(--muted);font-style:italic}
+.comment-text{font-family:'Crimson Pro',serif;font-size:.9rem;color:var(--muted);line-height:1.5;margin-top:4px}
+
+/* Josephus */
+.josephus-box{
+  padding:12px;background:rgba(142,68,173,.08);
+  border:1px solid rgba(142,68,173,.3);border-radius:6px;
+  font-family:'Crimson Pro',serif;font-size:.9rem;color:var(--muted);
+  line-height:1.6;font-style:italic;
+}
+.josephus-box cite{display:block;margin-top:6px;font-size:.75rem;color:#b39ddb;font-style:normal}
+
+/* Books */
+.books-list{display:flex;flex-wrap:wrap;gap:6px}
+.book-tag{
+  padding:3px 10px;border-radius:12px;
+  background:rgba(212,160,23,.12);border:1px solid rgba(212,160,23,.3);
+  font-size:.7rem;color:var(--gold2);
+}
+
+/* Images */
+.img-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.img-item{border-radius:6px;overflow:hidden;position:relative;aspect-ratio:4/3}
+.img-item img{width:100%;height:100%;object-fit:cover}
+.img-caption{
+  position:absolute;bottom:0;left:0;right:0;
+  background:linear-gradient(transparent,rgba(0,0,0,.7));
+  padding:16px 6px 5px;font-size:.6rem;color:#ddd;
+}
+.img-item-wide{grid-column:1/-1;aspect-ratio:16/7}
+
+/* Question */
+.question-box{
+  padding:14px;background:linear-gradient(135deg,rgba(212,160,23,.1),rgba(212,160,23,.05));
+  border:1px solid rgba(212,160,23,.4);border-radius:8px;
+  margin:0 16px 16px;
+}
+.question-label{font-size:.7rem;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.question-text{font-family:'Crimson Pro',serif;font-size:1rem;color:var(--text);line-height:1.5}
+.question-answer{
+  width:100%;margin-top:10px;padding:8px;
+  background:rgba(255,255,255,.06);border:1px solid var(--border);
+  border-radius:6px;color:var(--text);font-family:'Crimson Pro',serif;
+  font-size:.9rem;resize:vertical;min-height:60px;
+}
+.question-answer::placeholder{color:var(--muted)}
+
+/* Maps link */
+.maps-link{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:.7rem;color:var(--sand);text-decoration:none;
+  padding:4px 10px;border-radius:12px;border:1px solid var(--border);
+  background:rgba(255,255,255,.04);transition:all .2s;
+}
+.maps-link:hover{background:rgba(255,255,255,.1);color:var(--text)}
+
+/* Stop popup */
+.stop-popup{min-width:200px}
+.stop-popup h4{font-family:'Cinzel',serif;font-size:.85rem;margin-bottom:4px;color:var(--gold2)}
+.stop-popup p{font-size:.78rem;color:var(--muted);line-height:1.4;margin-bottom:6px}
+.stop-popup-btn{
+  display:block;text-align:center;padding:5px;
+  background:rgba(212,160,23,.2);border:1px solid var(--gold);
+  border-radius:4px;color:var(--gold2);font-size:.72rem;font-weight:600;
+  cursor:pointer;text-decoration:none;
+}
+
+/* ── Q&A MODAL ── */
+.qa-overlay{
+  position:fixed;inset:0;z-index:2000;
+  background:rgba(0,0,0,.75);backdrop-filter:blur(4px);
+  display:none;align-items:flex-end;justify-content:center;padding:20px;
+}
+.qa-overlay.open{display:flex}
+.qa-modal{
+  width:100%;max-width:560px;max-height:70vh;
+  background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+  display:flex;flex-direction:column;overflow:hidden;
+  animation:slideUp .3s ease;
+}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+.qa-hdr{
+  padding:14px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.qa-hdr h3{font-family:'Cinzel',serif;font-size:.9rem;color:var(--gold2)}
+.qa-hdr button{background:none;border:none;color:var(--muted);font-size:1.3rem;cursor:pointer;line-height:1;padding:4px}
+.qa-msgs{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.qa-msg{max-width:85%;padding:10px 12px;border-radius:10px;font-family:'Crimson Pro',serif;font-size:.9rem;line-height:1.5}
+.qa-msg.bot{background:rgba(255,255,255,.06);border:1px solid var(--border);align-self:flex-start}
+.qa-msg.user{background:rgba(212,160,23,.15);border:1px solid rgba(212,160,23,.3);align-self:flex-end;text-align:right}
+.qa-msg a{color:var(--gold2);text-decoration:underline}
+.qa-input-row{padding:12px;border-top:1px solid var(--border);display:flex;gap:8px}
+.qa-input-row input{
+  flex:1;padding:8px 12px;background:rgba(255,255,255,.06);
+  border:1px solid var(--border);border-radius:20px;color:var(--text);
+  font-size:.85rem;outline:none;
+}
+.qa-input-row input:focus{border-color:var(--gold)}
+.qa-input-row button{
+  padding:8px 16px;background:var(--gold);color:#1a0800;
+  border:none;border-radius:20px;font-weight:700;font-size:.8rem;cursor:pointer;
+  transition:background .2s;
+}
+.qa-input-row button:hover{background:var(--gold2)}
+
+/* ── MAP PINS ── */
+.map-pin{
+  width:32px;height:32px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Cinzel',serif;font-size:.7rem;font-weight:700;color:#fff;
+  border:2px solid rgba(255,255,255,.6);cursor:pointer;
+  box-shadow:0 2px 8px rgba(0,0,0,.5);
+  transition:transform .2s;
+  animation:pinPulse 3s ease-in-out infinite;
+}
+.map-pin:hover{transform:scale(1.2);animation:none}
+.map-pin.major{width:38px;height:38px;font-size:.8rem;border-width:3px}
+@keyframes pinPulse{
+  0%,100%{box-shadow:0 2px 8px rgba(0,0,0,.5),0 0 0 0 rgba(255,255,255,.3)}
+  50%{box-shadow:0 2px 8px rgba(0,0,0,.5),0 0 0 8px rgba(255,255,255,0)}
+}
+
+/* ── LEGEND ── */
+.legend{
+  position:fixed;bottom:20px;left:16px;z-index:400;
+  background:rgba(16,8,0,.9);border:1px solid var(--border);
+  border-radius:8px;padding:10px 12px;backdrop-filter:blur(8px);
+}
+.legend-title{font-size:.65rem;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.legend-item{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.legend-label{font-size:.68rem;color:var(--muted)}
+
+/* ── STOP CARD (small) ── */
+.stop-panel{padding:16px}
+.stop-panel h3{font-family:'Cinzel',serif;font-size:1rem;color:var(--gold2);margin-bottom:4px}
+.stop-panel .stop-num{font-size:.7rem;color:var(--muted);margin-bottom:8px}
+.stop-panel p{font-family:'Crimson Pro',serif;font-size:.9rem;line-height:1.6;color:var(--text)}
+.stop-panel .open-station-btn{
+  display:block;margin-top:12px;padding:8px;text-align:center;
+  background:rgba(212,160,23,.15);border:1px solid var(--gold);
+  border-radius:6px;color:var(--gold2);font-size:.75rem;font-weight:600;cursor:pointer;
+}
+.stop-panel .open-station-btn:hover{background:rgba(212,160,23,.3)}
+
+/* Chapter text box */
+.chapter-box{
+  padding:14px 16px;margin:0 16px 16px;
+  background:linear-gradient(135deg,rgba(201,149,106,.08),rgba(201,149,106,.04));
+  border:1px solid rgba(201,149,106,.3);border-left:4px solid var(--sand);
+  border-radius:6px;
+}
+.chapter-label{font-size:.65rem;font-weight:700;color:var(--sand);text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px}
+.chapter-text{font-family:'Crimson Pro',serif;font-size:.95rem;line-height:1.75;color:var(--text);font-style:italic}
+
+/* Subsidio teologico */
+.subsidio-box{
+  padding:14px 16px;margin:0 16px 16px;
+  background:rgba(41,128,185,.06);
+  border:1px solid rgba(41,128,185,.25);border-left:4px solid #2980b9;
+  border-radius:6px;
+}
+.subsidio-source{font-size:.65rem;color:#7fb3d3;font-style:italic;margin-top:10px;display:block}
+
+/* Image placeholder */
+.img-placeholder{
+  width:100%;height:100%;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  background:linear-gradient(135deg,#2c1800,#1e1000);
+  color:var(--muted);font-size:.75rem;text-align:center;padding:8px;gap:4px;
+}
+
+/* Responsive */
+@media(max-width:700px){
+  .panel{width:100%;border-left:none;top:56px}
+  .hdr-sub,.hdr-divider{display:none}
+  .legend{bottom:80px}
+}
+
+/* Leaflet popup dark style */
+.leaflet-popup-content-wrapper{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:8px;color:var(--text);box-shadow:0 4px 20px rgba(0,0,0,.6);
+}
+.leaflet-popup-tip{background:var(--bg2)}
+.leaflet-popup-content{margin:12px 14px}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div>
+    <div class="hdr-title">⛺ Atlas Bíblico Interativo</div>
+    <div class="hdr-sub">As 7 Estações da Escola do Deserto · JB Carvalho</div>
+  </div>
+  <div class="hdr-divider"></div>
+  <div class="station-tabs" id="stationTabs"></div>
+  <button class="btn-qa" id="btnQA">💬 Perguntar</button>
+</header>
+
+<!-- MAP -->
+<div id="map"></div>
+
+<!-- LEGEND -->
+<div class="legend" id="legend"></div>
+
+<!-- DETAIL PANEL -->
+<aside class="panel" id="panel">
+  <button class="panel-close" id="panelClose">×</button>
+  <div class="panel-body" id="panelBody"></div>
+</aside>
+
+<!-- Q&A MODAL -->
+<div class="qa-overlay" id="qaOverlay">
+  <div class="qa-modal">
+    <div class="qa-hdr">
+      <h3>📖 Pergunte sobre a Jornada</h3>
+      <button id="qaClose">×</button>
+    </div>
+    <div class="qa-msgs" id="qaMsgs">
+      <div class="qa-msg bot">Olá! Posso responder dúvidas sobre as 7 Estações da Escola do Deserto, as 42 paradas, versículos bíblicos e os ensinamentos de JB Carvalho. O que você gostaria de saber?</div>
+    </div>
+    <div class="qa-input-row">
+      <input type="text" id="qaInput" placeholder="Ex: O que aconteceu em Mara? Quais versículos falam sobre o maná?">
+      <button id="qaSend">Enviar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════
+
+const STATION_COLORS = ['#e74c3c','#e67e22','#d4a017','#27ae60','#2980b9','#8e44ad','#16a085'];
+const STATION_EMOJIS = ['🔥','🏳️','⚡','👁️','⏳','🌊','🏆'];
+
+const STATIONS = [
+{
+  id:1, color:'#e74c3c', emoji:'🔥',
+  name:'Estação 1',
+  theme:'A Anatomia da Transformação',
+  subtitle:'De Ramessés à Travessia do Mar Vermelho',
+  videoId:'XJyK5AdtYhU',
+  videoTitle:'A Escola do Deserto — A Anatomia da Transformação',
+  summary:`A primeira estação cobre a saída dramática do Egito até a travessia do Mar Vermelho. JB Carvalho ensina que essa jornada não é apenas geográfica, mas existencial — uma "anatomia da transformação" da alma. Cada parada revela um aspecto da obra de Deus para remover não apenas o povo do Egito, mas o Egito de dentro do povo.`,
+  fullDescription:`<p>A jornada começa em <strong>Ramessés</strong>, símbolo da escravidão organizada. O nome (do egípcio <em>Ramu</em>) significa "filho de Rá", o deus solar. Ao tirar o povo de lá, Deus desconstruía uma identidade distorcida. Em Êxodo 4:22, o Senhor reivindica: <em>"Israel é meu filho, meu primogênito"</em>. O Êxodo começa com a troca de um rótulo de escravo pelo título de filho.</p>
+<p>Em <strong>Sucote</strong>, o povo deixa as estruturas sólidas de pedra do Egito para viver em cabanas. A Teologia do Provisório: Deus instituiu a Festa dos Tabernáculos justamente no momento da colheita — quando o homem prospera, ele corre o risco de se "embriagar de si mesmo" (Calvino). O improviso se torna liturgia.</p>
+<p>Em <strong>Etã</strong>, na borda do deserto, as referências antigas desaparecem e a presença de Deus se torna o único mapa — coluna de nuvem de dia, coluna de fogo de noite. No Novo Testamento, essa "nuvem externa" se torna o Espírito Santo interior, cujo fruto é a paz como árbitro (Cl 3:15).</p>
+<p>Em <strong>Pi-Hairote</strong>, Deus conduz o povo deliberadamente a um corredor do impossível: montanhas a um lado, o exército de Faraó atrás, o mar à frente. Como Bartimeu que lançou sua capa, Deus exige que você lance suas muletas. A geografia elimina as alternativas para que você aprenda que a única saída é a glória de Deus.</p>
+<p>No <strong>Mar Vermelho</strong>, a travessia é um <strong>batismo de ruptura</strong>. A mesma água que era a sua destruição torna-se o corredor de redenção. O mesmo elemento que é caminho para você torna-se o túmulo para os seus opressores. O Egito perdeu definitivamente o direito de recuperar Israel.</p>`,
+  bibleBooks:['Êxodo 12–15','Números 33:1–8','Hebreus 11:29','1 Coríntios 10:1–4'],
+  verses:[
+    {ref:'Êxodo 12:37',text:'Os israelitas saíram de Ramessés em direção a Sucote, com cerca de seiscentos mil homens a pé, sem contar as mulheres e as crianças.',link:'https://www.biblegateway.com/passage/?search=Êxodo+12%3A37&version=ARA'},
+    {ref:'Êxodo 13:21',text:'O Senhor ia adiante deles, de dia numa coluna de nuvem para guiá-los no caminho, e de noite numa coluna de fogo para alumiar.',link:'https://www.biblegateway.com/passage/?search=Êxodo+13%3A21&version=ARA'},
+    {ref:'Êxodo 14:13–14',text:'Não tenham medo! Permaneçam firmes e verão a salvação que o Senhor realizará hoje por vocês... O Senhor lutará por vocês; basta ficar quietos.',link:'https://www.biblegateway.com/passage/?search=Êxodo+14%3A13&version=ARA'},
+    {ref:'Êxodo 14:21–22',text:'Moisés estendeu a mão sobre o mar... e o Senhor fez o mar recuar com um forte vento leste... e as águas se dividiram. Os israelitas atravessaram o mar a pé enxuto.',link:'https://www.biblegateway.com/passage/?search=Êxodo+14%3A21&version=ARA'},
+    {ref:'Êxodo 15:2',text:'O Senhor é a minha força e o meu canto; ele se tornou a minha salvação. Ele é o meu Deus, e eu o louvarei.',link:'https://www.biblegateway.com/passage/?search=Êxodo+15%3A2&version=ARA'},
+  ],
+  josephus:`"Quando Faraó com toda a sua hoste apressou-se atrás deles... Moisés, por mandado de Deus, estendeu seu cajado sobre o mar. As águas abriram-se, e o povo passou sobre a terra enxuta. Mas quando os egípcios ousaram seguir pelo mesmo caminho, as águas voltaram e os cobriram, e todo o exército pereceu."<cite>— Flávio Josefo, Antiguidades dos Judeus, Livro II, Cap. 16</cite>`,
+  commentaries:[
+    {author:'Calvino',source:'Comentário ao Êxodo',text:'Deus não apenas libertou Israel do Egito — Ele libertou o Egito de dentro de Israel. A escola do deserto era necessária porque muitos saíram fisicamente mas levaram consigo a mentalidade de escravos.'},
+    {author:'Matthew Henry',source:'Comentário Bíblico Completo',text:'A travessia do Mar Vermelho foi singular: Deus transformou o elemento da destruição em caminho de salvação. Nunca o povo poderia atribuir a vitória a si mesmo — toda a glória era do Senhor.'},
+  ],
+  images:[
+    {url:'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Sinai_Peninsula_2001.jpg/800px-Sinai_Peninsula_2001.jpg',caption:'Península do Sinai vista do espaço',credit:'NASA'},
+    {url:'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Nile_delta_from_ISS.jpg/800px-Nile_delta_from_ISS.jpg',caption:'Delta do Nilo — região de Ramessés/Pi-Ramessés',credit:'NASA/ISS'},
+  ],
+  question:'O que Deus está tentando remover do "Egito" dentro de você? Qual escravidão organizada Ele está chamando você a deixar para trás nesta estação?',
+  chapterTitle:'Descrição da Primeira Estação — O Roteiro Existencial da Alma',
+  chapterText:`A jornada de Israel pelo deserto não deve ser compreendida apenas como um deslocamento geográfico, mas como uma graduação pedagógica de altíssimo nível. Bem-vindo à "Escola do Deserto", um processo onde cada parada revela o que chamamos de anatomia da transformação. Ao longo de 42 paradas, Deus não estava apenas movendo um povo pelo mapa; Ele estava movendo o caráter de uma nação. O progresso espiritual raramente é linear — há avanços, recuos que nos obrigam a reaprender o que o orgulho nos fez esquecer. Embora cerca de 600.000 homens tenham partido de Ramsés, a história nos deixa um aviso solene: muitos não receberam o "diploma final". Eles morreram no deserto porque, embora tenham saído fisicamente do Egito, não permitiram que as lições do deserto removessem o Egito de dentro deles. Este e-book é um convite para que você não apenas atravesse as estações, mas seja profundamente moldado por cada uma delas.`,
+  subsidioTeologico:`<p>A cidade de Ramessés ("a casa de Ramessés" em egípcio) fora construída no antigo sítio da capital dos hicsos, Ávaris. Ela servia como capital do norte para os faraós da décima-nona e vigésima dinastias. Em fins do século XII a.C., o braço do Nilo junto a Ramessés havia sofrido assoreamento, forçando os faraós a construir uma nova capital em Zoã (Tânis).</p>
+<p>As campanhas faraônicas exigiam bases logísticas ao longo da rota sinaítica costeira. O "Caminho de Ilorus" — o "caminho da terra dos filisteus" (Êx 13:17) — era demasiado fortificado para servir como rota de fuga. Israel, portanto, iniciou sua caminhada de Sucote (Tiku, em egípcio), uma região de pastagem, indo para Etã, na periferia do deserto de Sur.</p>
+<p>Dali voltaram para uma posição à frente (leste) de Pi-Hairote (possivelmente um lugar perto de Silo), "entre Migdol e Baal-Zefom" (Êx 14:2,9). A retirada diante da perseguição dos egípcios deu-se através dos pântanos a leste de Baal-Zefom, o "Mar dos Juncos" (P-Tjufy em egípcio). Desse modo, entraram no deserto de Sur (Êx 15:22) e evidentemente se dirigiram para o sul. Nosso conhecimento atual favorece uma rota compatível com as tradições bizantinas para o sítio do monte Sinai em Jebel Musa.</p>`,
+  subsidioFonte:'Atlas Bíblico, Yohanan Aharoni, Michael Avi-Yonah, Anson F. Rainey, Ze\'ev Safrai. CPAD, 1999. Mapas 47–48.',
+  stops:[1,2,3,4]
+},
+{
+  id:2, color:'#e67e22', emoji:'🏳️',
+  name:'Estação 2',
+  theme:'O SENHOR é a Minha Bandeira — Jeová-Nissi',
+  subtitle:'De Mara a Refidim',
+  videoId:'KuCtdehomLQ',
+  videoTitle:'A Escola do Deserto 2ª Estação — De Mara a Refidim',
+  summary:`A segunda estação é a escola da provisão sobrenatural e da guerra espiritual. De Mara (amargura transformada) a Elim (oásis de descanso), passando pelo maná no deserto e culminando em Refidim com o nome revelado: JEOVÁ-NISSI — O SENHOR é a Minha Bandeira.`,
+  fullDescription:`<p><strong>Mara</strong> significa amargura. Após três dias sem água no deserto de Sur, o povo encontra água — mas ela era amarga e imprópria. Deus mostra a Moisés um pedaço de madeira que, lançado na água, a torna doce. Tipologia da cruz: aquilo que transforma a amargura da vida é a madeira do Calvário.</p>
+<p><strong>Elim</strong> era um oásis com doze nascentes e setenta palmeiras — um número para cada tribo e para cada ancião. Deus providencia o descanso após a tribulação. Nem todo oásis é parada final; é uma pausa antes da próxima etapa.</p>
+<p>No <strong>Deserto de Sim</strong>, o povo murmura de fome e Deus envia o <strong>maná</strong> — pão que desce do céu, seis dias por semana, dupla porção na sexta. A lição: dependência diária de Deus. O maná não podia ser estocado (exceto na sexta). Deus queria que Seus filhos confiassem Nele dia a dia.</p>
+<p>Em <strong>Refidim</strong>, três crises acontecem: (1) sede — Moisés fere a rocha e brota água; (2) guerra com Amaleque — enquanto Moisés mantinha os braços levantados, Israel vencia; quando abaixava, perdia. Arão e Hur seguram os braços. (3) Após a vitória, Moisés constrói um altar e o chama de <strong>JEOVÁ-NISSI</strong> — O SENHOR é a Minha Bandeira.</p>`,
+  bibleBooks:['Êxodo 15:22–17:16','Números 33:8–14','João 6:31–35','1 Coríntios 10:4'],
+  verses:[
+    {ref:'Êxodo 15:23–25',text:'Quando chegaram a Mara, não podiam beber da água de Mara porque era amarga. O povo murmurou contra Moisés. Moisés clamou ao Senhor, e o Senhor lhe mostrou um pedaço de madeira. Moisés o lançou na água, e a água ficou doce.',link:'https://www.biblegateway.com/passage/?search=Êxodo+15%3A23&version=ARA'},
+    {ref:'Êxodo 16:4',text:'Então o Senhor disse a Moisés: "Farei chover pão do céu para vocês. O povo deverá sair todo dia e colher o suficiente para aquele dia."',link:'https://www.biblegateway.com/passage/?search=Êxodo+16%3A4&version=ARA'},
+    {ref:'Êxodo 17:11–12',text:'Enquanto Moisés mantinha os braços erguidos, Israel vencia; quando os baixava, Amaleque vencia. Quando ficou cansado... Arão e Hur sustentaram os braços de Moisés.',link:'https://www.biblegateway.com/passage/?search=Êxodo+17%3A11&version=ARA'},
+    {ref:'Êxodo 17:15',text:'Moisés construiu um altar e o chamou de O Senhor é a Minha Bandeira (Jeová-Nissi).',link:'https://www.biblegateway.com/passage/?search=Êxodo+17%3A15&version=ARA'},
+  ],
+  josephus:`"Quando chegaram a Mara, as águas se mostraram amargas. O povo estava em grande aflição por causa da sede. Mas Moisés, por divina direção, pegou um galho de certa árvore e lançou na água, tornando-a potável. E em Refidim, quando os amalequitas ousaram atacar, foi pela oração e pelos braços erguidos de Moisés que Israel prevaleceu."<cite>— Flávio Josefo, Antiguidades dos Judeus, Livro III, Cap. 1–2</cite>`,
+  commentaries:[
+    {author:'C. H. Spurgeon',source:'Sermão sobre Jeová-Nissi',text:'Nossa bandeira de batalha não é bordada por mãos humanas. É o nome de Jeová-Nissi. Sob esta bandeira lutamos — e sob ela vencemos. Nossa vitória não está no tamanho do nosso exército, mas no nome da nossa bandeira.'},
+    {author:'Matthew Henry',source:'Comentário ao Êxodo',text:'O maná era um sacramento da Providência. Assim como exigia coleta diária, a graça de Deus exige busca diária. Ninguém pode viver de graça de ontem — cada manhã traz misericórdias novas (Lm 3:23).'},
+  ],
+  images:[
+    {url:'https://upload.wikimedia.org/wikipedia/commons/thumb/1/15/WadiFeiran.jpg/800px-WadiFeiran.jpg',caption:'Wadi Feiran — possível localização de Refidim',credit:'Wikimedia Commons'},
+    {url:'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Negev_003.jpg/800px-Negev_003.jpg',caption:'Deserto do Sinai — caminho por onde Israel andou',credit:'Wikimedia Commons'},
+  ],
+  question:'Em que "Mara" de sua vida Deus está esperando que você clame por Ele para transformar a amargura? Você tem confiado Nele para a provisão diária — o "maná" que ele envia cada manhã?',
+  chapterTitle:'Descrição da Segunda Estação — Ramsés: O Rompimento e a Reivindicação da Identidade',
+  chapterText:`Ramsés é o ponto de partida e o símbolo da "casa da servidão organizada". É o sistema onde você constrói o que não habita e produz para o enriquecimento alheio sob opressão. É o lugar onde a sua força de trabalho serve apenas para manter a engrenagem de Faraó funcionando. Etimologicamente, Ramsés (do egípcio Ramu) significa "filho de Rá" ou "gerado por Rá", o deus solar egípcio. Ao tirar o povo de lá, Deus estava desconstruindo uma identidade de escravidão baseada em falsas origens. Em Êxodo 4:22, o Senhor reivindica Sua paternidade: "Israel é meu filho, meu primogênito". O Êxodo começa com a troca de um rótulo de escravo pelo título de filho. Você não é filho do pecado, nem dos estigmas do seu passado; você é gerado por Deus. Sua identidade deve estar conectada ao seu propósito, não à sua história de dor.`,
+  subsidioTeologico:`<p>O percurso de Mara a Refidim segue pela costa do Mar Vermelho e interior do deserto do Sinai. A localização tradicional de Mara é associada a Ain Hawarah, uma fonte de água de gosto amargo a cerca de 75 km de Suez. Elim é comumente identificada com Wadi Gharandel, oásis com água abundante.</p>
+<p>O "Deserto de Sim" (Êx 16:1) fica entre Elim e o Sinai. As fontes de agua ao longo desta rota são escassas e espaçadas, confirmando a narrativa de crise hídrica descrita em Êxodo. Refidim é geralmente identificado com Wadi Feiran, o maior oásis da península do Sinai, com palmeiras e água perene — correspondendo ao relato de Números 33:14.</p>
+<p>A vitória sobre Amaleque em Refidim (Êx 17:8-16) marca o primeiro confronto militar de Israel como nação. Os amalequitas controlavam as rotas comerciais do Sinai e representavam uma ameaça recorrente ao longo de toda a peregrinação no deserto.</p>`,
+  subsidioFonte:'Atlas Bíblico, Yohanan Aharoni, Michael Avi-Yonah, Anson F. Rainey, Ze\'ev Safrai. CPAD, 1999. Mapas 48–49.',
+  stops:[5,6,7,8,9,10,11]
+},
+{
+  id:3, color:'#d4a017', emoji:'⚡',
+  name:'Estação 3',
+  theme:'O SINAI — A Aliança e a Lei',
+  subtitle:'Do Egito a Canaã — O Monte Sinai',
+  videoId:'pZIPOiheUb8',
+  videoTitle:'Terceira Estação — O SINAI | Escola do Deserto',
+  summary:`A terceira estação é o coração da jornada: o Monte Sinai. Aqui Israel se torna uma nação com sua constituição divina — os Dez Mandamentos, a Aliança, as instruções do Tabernáculo. Mas também é aqui que surge o pecado do bezerro de ouro, e depois as crises de Quibrote-Hatavaá e Hazerote, revelando as fragilidades do povo.`,
+  fullDescription:`<p>O <strong>Deserto do Sinai</strong> foi o acampamento-base por quase um ano inteiro (Êx 19:1 – Nm 10:11). O povo havia chegado ao monte três meses após sair do Egito.</p>
+<p>No <strong>Monte Sinai (Horeb)</strong>, Deus se manifesta em trovões, raios, fumaça e trombetas. Moisés sobe ao monte e recebe: (1) os <strong>Dez Mandamentos</strong> (Ex 20); (2) o Código da Aliança (Ex 21–23); (3) as instruções do <strong>Tabernáculo</strong> (Ex 25–31). O Sinai é onde Israel deixa de ser um grupo de escravos e se torna a <em>qahal</em> — a assembleia de Deus. Enquanto Moisés estava no monte, o povo criou o bezerro de ouro. Moisés quebra as tábuas, intercede, e Deus renova a aliança.</p>
+<p>Em <strong>Quibrote-Hatavaá</strong> ("túmulos da concupiscência"), o povo se cansa do maná e pede carne. Deus envia codornizes em abundância — mas quem cobiçava com excesso morre. "Dar-lhes o que pedem" pode ser julgamento, não bênção.</p>
+<p>Em <strong>Hazerote</strong>, Miriã e Arão falam contra Moisés por causa de sua esposa cusita. Deus defende Moisés: "Com ele falo face a face." Miriã é atingida de lepra e depois curada após a intercessão de Moisés.</p>`,
+  bibleBooks:['Êxodo 19–31','Levítico 1–27','Números 1–12','Deuteronômio 5'],
+  verses:[
+    {ref:'Êxodo 19:5–6',text:'Se vocês obedecerem plenamente à minha voz e observarem a minha aliança, serão o meu tesouro especial entre todos os povos... um reino de sacerdotes e uma nação santa.',link:'https://www.biblegateway.com/passage/?search=Êxodo+19%3A5&version=ARA'},
+    {ref:'Êxodo 20:2',text:'Eu sou o Senhor, o seu Deus, que o tirei da terra do Egito, da casa da escravidão.',link:'https://www.biblegateway.com/passage/?search=Êxodo+20%3A2&version=ARA'},
+    {ref:'Números 11:4–6',text:'A populaça mista que estava entre eles começou a cobiçar outros alimentos... "Quem nos dará carne para comer? Lembramos do peixe que comíamos no Egito de graça..."',link:'https://www.biblegateway.com/passage/?search=Números+11%3A4&version=ARA'},
+    {ref:'Números 12:6–8',text:'Quando há entre vocês um profeta do Senhor, eu me revelo a ele em visões... Mas com Moisés não é assim; ele é fiel em toda a minha casa. Com ele falo face a face.',link:'https://www.biblegateway.com/passage/?search=Números+12%3A6&version=ARA'},
+  ],
+  josephus:`"Moisés subiu ao monte mais alto daquela região, que se chamava Sinai... Uma nuvem envolveu o cume e um fogo saiu de dentro dela... Então Deus lhe declarou os dez preceitos que são os fundamentos da lei, que os hebreus chamam de as dez palavras."<cite>— Flávio Josefo, Antiguidades dos Judeus, Livro III, Cap. 5</cite>`,
+  commentaries:[
+    {author:'Matthew Henry',source:'Comentário ao Êxodo',text:'Deus não deu a lei como meio de justificação — ela revelava a necessidade de um Salvador. A lei é tutor que nos leva a Cristo (Gl 3:24). O Sinai aponta para o Calvário.'},
+    {author:'J. C. Ryle',source:'Comentários ao Antigo Testamento',text:'Quibrote-Hatavaá nos ensina que os desejos da carne, satisfeitos sem moderação, tornam-se julgamento. Deus às vezes dá o que pedimos com veemência como forma de nos ensinar a quão perigosos são nossos próprios desejos.'},
+  ],
+  images:[
+    {url:'https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/Mount_Sinai_by_David_Bjorgen.jpg/800px-Mount_Sinai_by_David_Bjorgen.jpg',caption:'Monte Sinai (Jebel Musa) — vista atual',credit:'David Bjorgen/Wikimedia'},
+    {url:'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Sinai_Peninsula_2001.jpg/800px-Sinai_Peninsula_2001.jpg',caption:'Vista aérea da região do Sinai',credit:'NASA'},
+  ],
+  question:'Qual lei ou aliança de Deus você tem tratado como optativa? O que o "bezerro de ouro" representa em sua vida — o que você adorou enquanto Deus falava com você?',
+  chapterTitle:'Descrição da Terceira Estação — Sucote: A Escola do Desapego e a Teologia da Provisão',
+  chapterText:`Em Sucote, o cenário muda drasticamente. O povo deixa as estruturas sólidas de pedra do Egito para viver em cabanas (sucote). É a transição da solidez imperial para a fragilidade da peregrinação. Sucote nos ensina que o provisório não é sinônimo de falta de direção. Deus instituiu a "Festa dos Tabernáculos" para ocorrer justamente no momento da colheita, na maior abundância. Por quê? Porque quando o homem prospera, ele corre o risco de se "embriagar de si mesmo", como sugeria Calvino. Deus interrompe o conforto no auge da riqueza para proteger o coração contra a amnésia espiritual. A cabana é um lembrete de que não temos uma casa definitiva neste mundo; estamos em trânsito. Exercitar o contentamento nas coisas simples — o sol, o pão diário, o vento — é a escola para quem deseja que a prosperidade nunca se transforme em orgulho.`,
+  subsidioTeologico:`<p>O Monte Sinai (Horeb) é identificado pela tradição cristã e judaica com Jebel Musa (2.285 m), no sul da península do Sinai. O acampamento de Israel ficava na planície defronte ao monte, conhecida hoje como planície er-Raha, com espaço suficiente para uma grande concentração de pessoas.</p>
+<p>Israel permaneceu no Sinai por aproximadamente um ano (Êx 19:1 a Nm 10:11). Neste período foi estabelecida a Aliança Mosaica, recebidos os Dez Mandamentos, construído o Tabernáculo e organizado o povo em esquadrões para a marcha. O Sinai é o local onde Israel foi constituído como nação teocrática.</p>
+<p>Quibrote-Hatavaá ("túmulos da concupiscência") e Hazerote são identificadas na região nordeste do Sinai, no caminho em direção ao Neguebe. A localização de Hazerote é geralmente associada a Ain Hudera, uma nascente com vegetação no Sinai setentrional.</p>`,
+  subsidioFonte:'Atlas Bíblico, Yohanan Aharoni, Michael Avi-Yonah, Anson F. Rainey, Ze\'ev Safrai. CPAD, 1999. Mapa 48. | Comentário Histórico-Cultural do AT, Victor Harold Matthews. Vida Nova.',
+  stops:[12,13,14,15]
+},
+{
+  id:4, color:'#27ae60', emoji:'👁️',
+  name:'Estação 4',
+  theme:'O Momento Decisivo — A Crise de Cades-Barneia',
+  subtitle:'Do Monte Sinai a Cades-Barneia',
+  videoId:'tHp4XQC32Zg',
+  videoTitle:'Estação 4 — Do Monte Sinai a Cades-Barneia',
+  summary:`A quarta estação culmina no momento mais decisivo da jornada: a missão dos doze espias e a escolha de Cades-Barneia. Dez espias com relatório negativo versus dois com fé (Calebe e Josué). A decisão do povo em Cades-Barneia condenou uma geração inteira a morrer no deserto. A questão que JB Carvalho faz: de qual geração você faz parte?`,
+  fullDescription:`<p>Após sair do Sinai, Israel percorre inúmeras paradas (Ritmá, Rimom-Perece, Libna, Rissa... Nm 33:18–36) até chegar a <strong>Cades-Barneia</strong> (Ritmá), onde Moisés envia doze espias para reconhecer a Terra Prometida.</p>
+<p>Os doze retornam após 40 dias. Todos confirmam: a terra "emana leite e mel." Mas dez dizem: <em>"Somos como gafanhotos diante deles"</em>. Apenas <strong>Calebe</strong> e <strong>Josué</strong> disseram: <em>"Podemos sim conquistá-la."</em></p>
+<p>A diferença entre os espias não estava na terra — todos viram a mesma terra. A diferença estava na visão que tinham de si mesmos à luz de Deus. Os dez viam gigantes; os dois viam Deus maior que os gigantes.</p>
+<p>O povo chora, murmura e quer voltar ao Egito. Deus pronuncia sentença: <strong>40 anos no deserto</strong> — um ano para cada dia dos espias, até que toda a geração rebelde morra. Apenas Calebe e Josué sobreviverão para entrar na terra.</p>
+<p>Os múltiplos acampamentos da Estação 4 (17 paradas em Nm 33:18–35) representam os anos de peregrinação após Cades, culminando em Eziom-Geber e no retorno a Cades.</p>`,
+  bibleBooks:['Números 13–14','Números 33:16–36','Deuteronômio 1:19–46','Josué 14:6–14'],
+  verses:[
+    {ref:'Números 13:30',text:'Calebe fez o povo sossegar diante de Moisés e disse: "Vamos sim! Podemos conquistar o país! Com certeza o dominaremos!"',link:'https://www.biblegateway.com/passage/?search=Números+13%3A30&version=ARA'},
+    {ref:'Números 13:33',text:'Vimos lá os gigantes... parecíamos gafanhotos aos nossos próprios olhos, e também aos olhos deles.',link:'https://www.biblegateway.com/passage/?search=Números+13%3A33&version=ARA'},
+    {ref:'Números 14:24',text:'Mas como o meu servo Calebe tem um espírito diferente e me seguiu plenamente, farei com que ele entre na terra que foi e explorou, e seus descendentes a possuirão.',link:'https://www.biblegateway.com/passage/?search=Números+14%3A24&version=ARA'},
+    {ref:'Números 14:34',text:'Por quarenta dias vocês exploraram o país — um ano para cada dia vocês suportarão as suas iniquidades, por quarenta anos.',link:'https://www.biblegateway.com/passage/?search=Números+14%3A34&version=ARA'},
+  ],
+  josephus:`"Moisés escolheu doze líderes, um de cada tribo... Quando voltaram, trouxeram amostras dos frutos da terra, e disseram que era uma terra de muito leite e mel. Mas dez deles espalharam temor entre o povo, dizendo que os habitantes eram gigantes e que as muralhas eram altíssimas. Calebe e Josué, porém, aconselharam a partir imediatamente."<cite>— Flávio Josefo, Antiguidades dos Judeus, Livro III, Cap. 14</cite>`,
+  commentaries:[
+    {author:'C. H. Spurgeon',source:'Sermão sobre os Espias',text:'Os dez espias não mentiram sobre os gigantes — eles existiam. O erro deles foi não incluir Deus no cálculo. Fé não é fechar os olhos para os gigantes; é enxergar Deus maior que qualquer gigante.'},
+    {author:'JB Carvalho',source:'Série Escola do Deserto',text:'Cades-Barneia não é um lugar geográfico apenas — é um ponto de decisão na vida de todo cristão. Todo crente chegará a uma Cades-Barneia: o momento em que Deus oferece a terra e você escolhe entre a fé de Calebe ou o medo dos dez.'},
+  ],
+  images:[
+    {url:'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Negev_003.jpg/800px-Negev_003.jpg',caption:'Negev — região de Cades-Barneia',credit:'Wikimedia Commons'},
+    {url:'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6d/Wadi_rum_2.jpg/800px-Wadi_rum_2.jpg',caption:'Deserto de Arábia — paisagem das paradas do deserto',credit:'Wikimedia Commons'},
+  ],
+  question:'De qual geração você faz parte — a dos dez que viam gigantes, ou a dos dois que viam Deus? Qual é a sua "Cades-Barneia" pessoal neste momento?',
+  chapterTitle:'Descrição da Quarta Estação — Etã: Sincronização Espiritual e o Governo da Nuvem',
+  chapterText:`Etã representa a "geografia do entre". É o limiar, a borda do deserto onde as referências antigas desaparecem e as novas ainda não se consolidaram. Aqui, a presença de Deus se torna o único mapa possível através da coluna de nuvem e de fogo. No Novo Testamento, essa "nuvem externa" torna-se a nuvem interior. O Espírito Santo habita dentro de nós, oferecendo impulsos, direções e convicções. Paulo nos ensina que a paz de Cristo deve ser o "árbitro" (juiz) em nosso coração (Cl 3:15). Se a nuvem (a paz) se move, você avança; se a nuvem traz inquietação, você para. Sincronizar os canais com Deus exige duas disciplinas: Sensibilidade — perceber o movimento de Deus antes que ele se torne óbvio; e Submissão — ter a maturidade de parar quando Deus não autoriza o avanço. Maturidade espiritual não é sobre saber para onde ir, mas sobre saber seguir Quem conhece o caminho.`,
+  subsidioTeologico:`<p>Cades-Barneia é um dos pontos mais bem estabelecidos da geografia do Êxodo. Situa-se na região do Deserto de Zim (Nm 13:21), no atual Neguebe israelense, e é identificada com Ain el-Qudeirat — a maior nascente de água de toda a região. A localização de Cades-Barneia "oferece um ponto focal para as peregrinações durante os quarenta anos no deserto" (Atlas Bíblico CPAD).</p>
+<p>A narrativa dos 12 espias enviados de Cades-Barneia se concentra na região de Hebrom, exatamente onde Calebe, o principal espião, veio a estabelecer-se com o seu clã (Js 14:6-14). Amaleque estava no Neguebe, nos vales a leste e oeste de Berseba. As fronteiras da terra de Canaã ao sul, desde o Mar Morto, passando por Cades-Barneia e chegando ao Ribeiro do Egito, coincidem com os da herança de Judá (Js 15:2-4).</p>
+<p>"Assim em Cades estivestes muitos dias..." (Dt 1:46). Os múltiplos acampamentos listados em Números 33:19-35 representam os anos de peregrinação da geração condenada — paradas anônimas de uma geração que não deixou pegadas na história, apenas na advertência das Escrituras.</p>`,
+  subsidioFonte:'Atlas Bíblico, Yohanan Aharoni, Michael Avi-Yonah, Anson F. Rainey, Ze\'ev Safrai. CPAD, 1999. Mapas 49–51.',
+  stops:[16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33]
+},
+{
+  id:5, color:'#2980b9', emoji:'⏳',
+  name:'Estação 5',
+  theme:'De Cades à Cades — De Qual Geração Você Faz Parte?',
+  subtitle:'Os 38 Anos de Peregrinação no Deserto',
+  videoId:'C-mK639Wcso',
+  videoTitle:'ESTAÇÃO 5 — De Cades à Cades | De qual geração você faz parte?',
+  summary:`A quinta estação é a mais longa e dolorosa: os 38 anos de peregrinação entre as duas visitas a Cades-Barneia. Uma geração inteira morre no deserto — 603.550 homens que saíram do Egito. Mas enquanto a velha geração desaparece, uma nova geração cresce. A pergunta de JB Carvalho ecoa: de qual geração você faz parte?`,
+  fullDescription:`<p>Após a sentença de Nm 14, Israel vaga por <strong>38 anos</strong> no deserto (Dt 2:14). O texto de Números 33:19–35 lista 17 paradas durante este período, a maioria em lugares de localização incerta — nomes esquecidos pelo tempo, como a geração que ali morreu.</p>
+<p>Durante este período: <strong>Miriã morre</strong> em Cades (Nm 20:1). <strong>Moisés peca</strong> ao ferir a pedra duas vezes em vez de falar com ela (Nm 20:7–12), e é desqualificado de entrar na Terra Prometida. <strong>Arão morre</strong> no Monte Hor (início da Estação 6).</p>
+<p>A contagem revela a tragédia: dos 603.550 homens maiores de 20 anos que saíram do Egito, praticamente nenhum entrou em Canaã — exceto Calebe e Josué. O deserto cumpriu seu propósito de julgamento.</p>
+<p>Mas simultaneamente, <strong>uma nova geração</strong> crescia. Nascida no deserto, sem memória da escravidão, treinada nas disciplinas do maná, da nuvem e da coluna de fogo. Esta geração seria a que cruzaria o Jordão.</p>
+<p>JB Carvalho provoca: a antiga geração não entrou porque, embora saísse fisicamente do Egito, nunca permitiu que o Egito saísse deles. A nova geração não conheceu o Egito. Você está se tornando nova criatura, ou está carregando mentalidades velhas para o novo tempo?</p>`,
+  bibleBooks:['Números 14:26–45','Números 15–19','Números 20:1–13','Deuteronômio 2:14','Hebreus 3:7–4:2'],
+  verses:[
+    {ref:'Números 14:33',text:'E os seus filhos vagarão pelo deserto por quarenta anos, sofrendo por causa da infidelidade de vocês, até que os últimos de vocês caiam mortos no deserto.',link:'https://www.biblegateway.com/passage/?search=Números+14%3A33&version=ARA'},
+    {ref:'Deuteronômio 2:14',text:'O tempo que levamos para ir de Cades-Barneia até atravessarmos o Wadi Zerede foi trinta e oito anos, até que toda aquela geração de guerreiros tivesse perecido do arraial.',link:'https://www.biblegateway.com/passage/?search=Deuteronômio+2%3A14&version=ARA'},
+    {ref:'Números 20:11–12',text:'Moisés... feriu a rocha com o seu cajado duas vezes, e brotou água em abundância... Mas o Senhor disse a Moisés e a Arão: "Por vocês não confiarem em mim... não conduzirão esta assembleia à terra que lhes darei."',link:'https://www.biblegateway.com/passage/?search=Números+20%3A11&version=ARA'},
+    {ref:'Hebreus 3:19',text:'Vemos, pois, que não puderam entrar por causa da incredulidade.',link:'https://www.biblegateway.com/passage/?search=Hebreus+3%3A19&version=ARA'},
+  ],
+  josephus:`"Durante quarenta anos o povo andou pelo deserto, sem cessar a sua jornada de um lugar a outro. Nesse tempo, morreram todos os que tinham saído do Egito em idade de vinte anos ou mais, tal como Deus havia ordenado. E uma nova geração, mais resoluta, tomou o seu lugar."<cite>— Flávio Josefo, Antiguidades dos Judeus, Livro III, Cap. 15</cite>`,
+  commentaries:[
+    {author:'JB Carvalho',source:'Série Escola do Deserto — Estação 5',text:'Quarenta anos de deserto não foram punição aleatória. Foram a duração exata necessária para que uma geração com mentalidade de escravo desse lugar a uma geração com mentalidade de herdeira. O deserto não é o destino — é a sala de aula.'},
+    {author:'Hebreus 3:7–4:2',source:'Carta aos Hebreus',text:'"Hoje, se vocês ouvirem a sua voz, não endureçam os seus corações." A advertência do Novo Testamento é clara: a história de Israel no deserto é escrita como aviso para nós. Não repetir o erro da incredulidade.'},
+  ],
+  images:[
+    {url:'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6d/Wadi_rum_2.jpg/800px-Wadi_rum_2.jpg',caption:'Wadi Rum — paisagem do deserto arábico',credit:'Wikimedia Commons'},
+    {url:'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Negev_003.jpg/800px-Negev_003.jpg',caption:'Deserto do Neguebe — região de peregrinação',credit:'Wikimedia Commons'},
+  ],
+  question:'O que em você precisa "morrer no deserto" para que a nova geração possa entrar na Terra Prometida? Que mentalidade velha você ainda carrega?',
+  chapterTitle:'Descrição da Quinta Estação — Pi-Hairote: O Corredor do Impossível e a Morte das Muletas',
+  chapterText:`Deus conduz o povo deliberadamente para Pi-Hairote, a "boca do desfiladeiro". É um lugar de encurralamento estratégico entre as montanhas, o exército de Faraó e o mar. Muitos preferem a "escravidão previsível" à "responsabilidade da liberdade". No Egito, a dor tinha um culpado externo; na liberdade, a responsabilidade é sua. Pi-Hairote serve para matar suas muletas. É mais fácil remover o homem de um ambiente de escassez do que remover a mentalidade de escassez de dentro do homem. Ao ouvir o chamado de Jesus, Bartimeu "lançou fora a sua capa". Aquela capa era sua identidade de mendigo, seu plano B, sua zona de conforto na miséria. Em Pi-Hairote, Deus exige que você lance a capa. É o lugar onde a geografia elimina as alternativas para que você aprenda que sua única saída é a glória de Deus.`,
+  subsidioTeologico:`<p>Os 38 anos de peregrinação entre as duas estadas em Cades (Dt 2:14) correspondem à geração de julgamento descrita em Números 14. As 17 paradas listadas em Números 33:19-35 são, em sua maioria, de localização incerta — seus nomes antigos não sobreviveram na memória geográfica do deserto.</p>
+<p>Durante este período, Miriã morre em Cades (Nm 20:1), e Moisés peca ao ferir a pedra duas vezes em vez de falar com ela (Nm 20:7-12), sendo por isso desqualificado de entrar na Terra Prometida. Arão morre no Monte Hor no início da próxima etapa. A contagem dos censos em Números revela a tragédia: dos 603.550 homens maiores de 20 anos que saíram do Egito, apenas Calebe e Josué sobreviveriam para entrar em Canaã (Nm 26:63-65).</p>
+<p>Eziom-Geber, identificada com Tell el-Kheleifeh perto do atual Aqaba, era um porto no Golfo de Aqaba, ponto de partida de expedições comerciais (1 Rs 9:26). A partir daí Israel retorna a Cades para a segunda e definitiva estada antes da conquista.</p>`,
+  subsidioFonte:'Atlas Bíblico, Yohanan Aharoni, Michael Avi-Yonah, Anson F. Rainey, Ze\'ev Safrai. CPAD, 1999. Mapas 48–49. | Bíblia de Estudo Cronológica.',
+  stops:[33]
+},
+{
+  id:6, color:'#8e44ad', emoji:'🌊',
+  name:'Estação 6',
+  theme:'Zerede — A Fronteira entre Duas Gerações',
+  subtitle:'BROTA Ó POÇO! De Cades ao Jordão',
+  videoId:'DxN7GSo237M',
+  videoTitle:'Estação 06 — Zerede: a fronteira entre duas gerações — BROTA Ó POÇO!',
+  summary:`A sexta estação é o amanhecer da nova geração. A travessia do ribeiro Zerede (Dt 2:13) marca o fim da era da velha geração. Nesta estação: a morte de Arão no Monte Hor, a serpente de bronze como tipo de Cristo, o cântico do poço ("Brota ó Poço!"), as vitórias sobre Seom e Ogue, e a chegada às fronteiras de Canaã.`,
+  fullDescription:`<p>Em <strong>Monte Hor</strong>, Arão — o sumo sacerdote — morre com 123 anos. As vestes sacerdotais são transferidas para seu filho Eleazar. É o fim simbólico da geração do Êxodo.</p>
+<p>A travessia do <strong>Ribeiro Zerede</strong> (Dt 2:13–14) é o marco: a geração condenada havia finalmente passado. Começava um novo capítulo. Mas a nova geração também seria testada.</p>
+<p>Com a <strong>serpente de bronze</strong> (Nm 21:4–9), o povo se cansa do caminho e murmura. Deus envia serpentes ardentes. O povo confessa o pecado. Moisés faz uma serpente de bronze e a levanta num poste — quem olhasse para ela vivia. Jesus usou esta cena para anunciar Sua própria crucificação: <em>"Como Moisés levantou a serpente no deserto, assim é necessário que o Filho do homem seja levantado"</em> (Jo 3:14).</p>
+<p>O <strong>Cântico do Poço</strong> (Nm 21:16–18) é um momento de celebração: <em>"Brota ó poço! Cantem para ele! Poço que os príncipes cavaram, que os nobres do povo abriram com cetros e cajados."</em> A nova geração encontra água e canta — sinal de uma fé renovada.</p>
+<p>Em seguida vêm <strong>vitórias militares</strong>: Israel derrota Seom, rei dos amorreus, e Ogue, rei de Basã — gigantes que seriam obstáculos para Canaã. A nova geração estava provando sua fé em batalha.</p>`,
+  bibleBooks:['Números 20:22–21:35','Números 33:37–49','Deuteronômio 2:13–14','João 3:14–15'],
+  verses:[
+    {ref:'Números 21:8–9',text:'O Senhor disse a Moisés: "Faça uma serpente e ponha-a num poste; qualquer um que for picado e olhar para ela ficará vivo." Moisés fez uma serpente de bronze e a pôs num poste.',link:'https://www.biblegateway.com/passage/?search=Números+21%3A8&version=ARA'},
+    {ref:'Números 21:17–18',text:'Então Israel entoou este canto: "Brota, ó poço! Cantem para ele! Poço que os príncipes cavaram, que os nobres do povo abriram com cetros e cajados."',link:'https://www.biblegateway.com/passage/?search=Números+21%3A17&version=ARA'},
+    {ref:'João 3:14–15',text:'Como Moisés levantou a serpente no deserto, assim é necessário que o Filho do homem seja levantado, para que todo o que nele crer tenha a vida eterna.',link:'https://www.biblegateway.com/passage/?search=João+3%3A14&version=ARA'},
+    {ref:'Deuteronômio 2:13–14',text:'Levantem-se e atravessem o ribeiro Zerede! ... pois o tempo que levamos desde Cades-Barneia até atravessarmos o Zerede foi trinta e oito anos.',link:'https://www.biblegateway.com/passage/?search=Deuteronômio+2%3A13&version=ARA'},
+  ],
+  josephus:`"Quando chegaram ao Zerede e o atravessaram, souberam que a geração dos que haviam saído do Egito havia finalmente se consumido. Então a nova geração tomou a dianteira das batalhas. E o povo, ao encontrar água naquele lugar, cantou um hino de louvor a Deus, que havia provido para eles."<cite>— Flávio Josefo, Antiguidades dos Judeus, Livro IV, Cap. 4</cite>`,
+  commentaries:[
+    {author:'JB Carvalho',source:'Série Escola do Deserto — Estação 6',text:'A serpente de bronze é um dos mais poderosos tipos de Cristo no Antigo Testamento. Note: quem era levantado era a imagem do que os afligia. Cristo não apenas carregou nossos pecados — Ele foi feito pecado (2Co 5:21), levantado para que todo olhar de fé para Ele resulte em cura.'},
+    {author:'Matthew Henry',source:'Comentário a Números 21',text:'O cântico "Brota ó Poço!" é o cântico de uma geração que aprendeu a pedir em vez de murmurar. A nova geração chegou ao poço e cantou. A velha geração chegou a Mara e reclamou. A diferença é o coração transformado pelo deserto.'},
+  ],
+  images:[
+    {url:'https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Petra_Jordan_BW_21.JPG/800px-Petra_Jordan_BW_21.JPG',caption:'Região de Petra — Monte Hor (Jebel Harun)',credit:'Wikimedia Commons'},
+    {url:'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6d/Wadi_rum_2.jpg/800px-Wadi_rum_2.jpg',caption:'Wadi Arabá — rota da Estação 6',credit:'Wikimedia Commons'},
+  ],
+  question:'Você já atravessou o seu Zerede? Qual é a fronteira entre a velha geração e a nova em sua vida? Você está cantando "Brota ó Poço!" ou ainda murmurando?',
+  chapterTitle:'Descrição da Sexta Estação — Mar Vermelho: O Batismo de Ruptura e o Ponto Sem Retorno',
+  chapterText:`A travessia do Mar Vermelho não é apenas um escape; é um batismo de ruptura. É o momento em que Deus decide que o seu passado não terá mais voz sobre o seu futuro. Neste ponto crítico, a nuvem muda de função: ela sai da frente e se coloca na retaguarda. Ela se torna escuridão para o seu passado (Egito) e luz para o seu futuro. Deus não contorna o caos; Ele o atravessa. Ele transforma o elemento que parecia ser a sua destruição em um corredor de redenção. Na linguagem militar, o "Ponto Sem Retorno" é o estágio de um voo onde não há mais combustível para voltar à base. O Mar Vermelho é esse lugar. Ao atravessar, você não é mais um escravo fugitivo, mas um filho batizado. A mesma água que é caminho para você, torna-se o túmulo para os seus opressores. O Egito perdeu definitivamente o direito de recuperar você.`,
+  subsidioTeologico:`<p>A travessia do ribeiro Zerede (Dt 2:13-14) é o marco geográfico que delimita o fim dos 38 anos de julgamento. O Ribeiro Zerede é identificado com o Wadi el-Hasa, que deságua no Mar Morto pelo sul — separando Edom de Moabe. "A conquista dos israelitas começou a leste da Transjordânia, além dos limites da Terra de Canaã" (Atlas Bíblico CPAD).</p>
+<p>O reino amorreu de Hesbom ficava entre Moabe e Amom; seu rei Seom havia guerreado contra o primeiro rei de Moabe e conquistado todo o planalto de Moabe até o Rio Arnom (Nm 21:26). Moisés pediu passagem pela estrada real, que foi recusada. Então contornou pelo sul de Elate, evitando Edom e Moabe, e entrou no reino de Seom pelo leste do deserto (deserto de Quemote). Israel derrotou Seom em batalha e Ogue, rei de Basã, no território ao norte do Jaboque. Desde essa época, o Arnom passou a ser o limite tradicional entre Israel e Moabe.</p>
+<p>A serpente de bronze (Nm 21:4-9) é associada à região de Funon (Khirbet Feinan, Jordânia), famosa pelas suas minas de cobre — a imagem de cobre levantada no poste relaciona-se ao metal ali abundante. Jesus cita este episódio em João 3:14 como tipo de Sua crucificação.</p>`,
+  subsidioFonte:'Atlas Bíblico, Yohanan Aharoni, Michael Avi-Yonah, Anson F. Rainey, Ze\'ev Safrai. CPAD, 1999. Mapa 52.',
+  stops:[34,35,36,37,38,39,40]
+},
+{
+  id:7, color:'#16a085', emoji:'🏆',
+  name:'Estação 7',
+  theme:'Resumo da Jornada — Do Egito a Canaã',
+  subtitle:'O que o Deserto ensinou',
+  videoId:'lArvhVOfhf4',
+  videoTitle:'7 Estações — RESUMO DA JORNADA DO EGITO A CANAÃ',
+  summary:`A sétima e última estação é o resumo glorioso da jornada. Nas campinas de Moabe, às margens do Jordão, Moisés recapitula tudo — as 42 paradas, as lições, as falhas, as vitórias. Sobe ao Monte Nebo, contempla a Terra Prometida, e entrega a liderança a Josué. O deserto tem um fim. A promessa será cumprida.`,
+  fullDescription:`<p>Nas <strong>Campinas de Moabe</strong> (Nm 33:48–49), Israel acampa às margens do Rio Jordão, em frente a Jericó. Aqui, Moisés recapitula toda a jornada — os 40 anos, os mandamentos, as promessas.</p>
+<p>Moisés sobe ao <strong>Monte Nebo (Montes Abarim)</strong>, de onde contempla toda a Terra Prometida: o vale de Jericó com suas tamareiras, o Neguebe, o Mediterrâneo ao longe. Mas não pode entrar — pagando o preço de sua desobediência em Cades (Nm 20).</p>
+<p>Moisés morre com 120 anos, "com os olhos ainda nítidos e o vigor intato" (Dt 34:7). Deus mesmo o enterra — ninguém sabe onde até hoje. A transferência de autoridade para Josué é completa.</p>
+<p>Números 33 é o livro de memórias da jornada — 42 paradas, 42 lições. JB Carvalho conclui: <em>"O deserto é escola, mas tem um fim. O que você fez com as lições que o deserto lhe ensinou? O Egito perdeu o direito de definir o seu futuro. O passado foi sepultado nas águas. A nova história começa agora."</em></p>
+<p>Josué 3:14–17 registra a travessia do Jordão — um segundo Mar Vermelho, um segundo batismo de ruptura. A promessa que começou com Abraão, 430 anos antes, estava se cumprindo.</p>`,
+  bibleBooks:['Números 33','Deuteronômio 29–34','Josué 1:1–9','Josué 3:14–17'],
+  verses:[
+    {ref:'Números 33:1–2',text:'Estas são as etapas percorridas pelos israelitas quando saíram da terra do Egito, organizados em grupos sob a direção de Moisés e Arão. A pedido do Senhor, Moisés registrou as etapas desta jornada.',link:'https://www.biblegateway.com/passage/?search=Números+33%3A1&version=ARA'},
+    {ref:'Deuteronômio 34:4',text:'O Senhor lhe disse: Esta é a terra que prometi sob juramento a Abraão, Isaque e Jacó quando disse: Darei esta terra aos seus descendentes. Fiz com que você a visse com os seus próprios olhos, mas você não passará para lá.',link:'https://www.biblegateway.com/passage/?search=Deuteronômio+34%3A4&version=ARA'},
+    {ref:'Josué 1:2–3',text:'Moisés, meu servo, morreu. Agora levante-se! Atravesse o Jordão... Eu entregarei a vocês cada lugar que vocês pisarem, como prometi a Moisés.',link:'https://www.biblegateway.com/passage/?search=Josué+1%3A2&version=ARA'},
+    {ref:'Josué 3:17',text:'Os sacerdotes que carregavam a Arca da Aliança do Senhor ficaram parados em terra seca, no meio do Jordão, enquanto todo o Israel atravessava em terra seca, até que toda a nação terminou a travessia.',link:'https://www.biblegateway.com/passage/?search=Josué+3%3A17&version=ARA'},
+  ],
+  josephus:`"Então Moisés reuniu a assembleia e proferiu seu último discurso, recordando todas as obras de Deus desde o Egito... E subiu ao cume do Monte Nebo, onde contemplou a terra prometida por todos os seus horizontes. Então Deus o transportou para Si, mas seu túmulo nunca foi encontrado, para que os homens não o adorassem."<cite>— Flávio Josefo, Antiguidades dos Judeus, Livro IV, Cap. 8</cite>`,
+  commentaries:[
+    {author:'JB Carvalho',source:'Série Escola do Deserto — Estação 7',text:'O deserto é escola, não cemitério — mas tem prazo. Cada estação ensina algo que o conforto nunca ensinaria. Quem não aprende as lições do deserto é enterrado nele. Quem aprende... chega ao Jordão e o atravessa.'},
+    {author:'Matthew Henry',source:'Comentário ao Deuteronômio',text:'A morte de Moisés não foi um fracasso — foi uma transferência. Deus não perdeu seu plano quando Moisés morreu; Josué estava pronto. Cada geração de líderes prepara a próxima. Moisés completou seu chamado e Josué cumpriu o dele.'},
+  ],
+  images:[
+    {url:'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Mount-nebo-vert.jpg/800px-Mount-nebo-vert.jpg',caption:'Monte Nebo — onde Moisés contemplou Canaã',credit:'Wikimedia Commons'},
+    {url:'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Sinai_Peninsula_2001.jpg/800px-Sinai_Peninsula_2001.jpg',caption:'A jornada completa — do Egito ao Jordão',credit:'NASA'},
+  ],
+  question:'Você chegou ao seu Jordão? Qual promessa de Deus para a sua vida está esperando ser atravessada? O que o deserto ensinou que você levará para a Terra Prometida?',
+  chapterTitle:'Descrição da Sétima Estação — Conclusão: Marchando para a Nova História',
+  chapterText:`O deserto é uma escola, mas ele tem um fim. Entenda o decreto profético para este tempo: O Egito perdeu o direito de definir o seu futuro. O passado foi sepultado nas águas e uma nova identidade foi forjada. Estamos sintonizando os canais para uma estação disruptiva. O cenário de encurralamento que você viveu não foi um erro de rota, mas uma providência divina para que você soubesse que só o Senhor poderia te tirar de lá. Prepare-se para um tempo de crescimento exponencial e para a execução de sonhos que o Pai está despertando agora em seu espírito. Marche contra as impossibilidades, pois o caminho se abre enquanto você caminha.`,
+  subsidioTeologico:`<p>Nas campinas de Moabe (Nm 33:48-49), Israel acampou "desde Bete-Jesimote até Abel-Sitim", uma extensão ao longo do Jordão em frente a Jericó. Este foi o último acampamento antes da conquista de Canaã — aqui Moisés pronunciou os discursos do Deuteronômio e transferiu a liderança a Josué.</p>
+<p>O Monte Nebo (Jebel Neba, 817 m) faz parte dos Montes Abarim, na atual Jordânia, defronte a Jericó. "Moisés subiu das campinas de Moabe ao monte Nebo, ao cume do Pisga, que está defronte de Jericó" (Dt 34:1). A visão desde o Monte Nebo abrange toda a extensão da Terra Prometida: o vale do Jordão, a região de Jericó, o Neguebe ao sul e o Mediterrâneo ao fundo. O Atlas Bíblico CPAD situa esta vista no Mapa 53 — "A Vista do Monte Nebo".</p>
+<p>A travessia do Jordão por Josué (Js 3:14-17) ecoa a travessia do Mar Vermelho: as águas se pararam, o povo cruzou em terra seca. O primeiro acampamento em Canaã foi Gilgal, a leste de Jericó (Js 4:19), que se tornou o centro das tribos israelitas no início da conquista.</p>`,
+  subsidioFonte:'Atlas Bíblico, Yohanan Aharoni, Michael Avi-Yonah, Anson F. Rainey, Ze\'ev Safrai. CPAD, 1999. Mapas 53–54.',
+  stops:[41,42]
+}
+];
+
+// ── 42 STOPS ──────────────────────────────────────────
+const STOPS = [
+// STATION 1
+{id:1,st:1,name:'Ramessés',heb:'רַעְמְסֵס',lat:30.78,lng:31.83,major:true,
+ current:'Tell el-Dab\'a / Qantir, Egito',
+ verse:'Êxodo 12:37; Números 33:3',
+ desc:'Ponto de partida. Símbolo da escravidão organizada — onde Israel construía para Faraó e não para si. Deus reivindica a identidade: "Israel é meu filho, meu primogênito" (Êx 4:22).',
+ maps:'https://maps.google.com/?q=30.78,31.83'},
+{id:2,st:1,name:'Sucote',heb:'סֻכּוֹת',lat:30.55,lng:32.27,major:true,
+ current:'Tell el-Maskhuta, Egito',
+ verse:'Êxodo 13:20; Números 33:5',
+ desc:'Nome que significa "cabanas". Teologia do Provisório: abandonar a solidez imperial para viver na leveza da peregrinação. Deus institui a Festa dos Tabernáculos a partir daqui.',
+ maps:'https://maps.google.com/?q=30.55,32.27'},
+{id:3,st:1,name:'Etã',heb:'אֵתָם',lat:30.68,lng:32.52,major:false,
+ current:'Borda do deserto do Sinai, Egito',
+ verse:'Êxodo 13:20; Números 33:6',
+ desc:'A beira do deserto — onde a coluna de nuvem e de fogo se revelam como guias divinos. Sincronização espiritual: aprender a seguir a presença de Deus e não o próprio raciocínio.',
+ maps:'https://maps.google.com/?q=30.68,32.52'},
+{id:4,st:1,name:'Pi-Hairote',heb:'פִּי הַחִירֹת',lat:29.93,lng:32.72,major:true,
+ current:'Região de Ras el-Adabiya, Golfo de Suez',
+ verse:'Êxodo 14:2; Números 33:7-8',
+ desc:'O corredor do impossível. Encurralados entre montanhas, o exército de Faraó e o Mar Vermelho. Deus conduz deliberadamente ao impossível para que Sua glória seja a única saída. Aqui ocorre a travessia do Mar Vermelho.',
+ maps:'https://maps.google.com/?q=29.93,32.72'},
+// STATION 2
+{id:5,st:2,name:'Mara',heb:'מָרָה',lat:28.92,lng:33.09,major:true,
+ current:'Ain Hawarah, Sinai',
+ verse:'Êxodo 15:23-26; Números 33:8',
+ desc:'Águas amargas transformadas pelo pedaço de madeira — tipo da Cruz de Cristo. Primeira grande provação após o milagre do Mar Vermelho. "Aqui lhes deu leis e regulamentos, e ali os testou."',
+ maps:'https://maps.google.com/?q=28.92,33.09'},
+{id:6,st:2,name:'Elim',heb:'אֵילִם',lat:28.75,lng:33.18,major:true,
+ current:'Wadi Gharandel, Sinai',
+ verse:'Êxodo 15:27; Números 33:9',
+ desc:'Oásis com 12 nascentes (uma por tribo) e 70 palmeiras (uma por ancião). Deus providencia descanso após tribulação. Nem todo oásis é a Terra Prometida — é uma pausa pedagógica.',
+ maps:'https://maps.google.com/?q=28.75,33.18'},
+{id:7,st:2,name:'Acampamento junto ao Mar',heb:'',lat:28.40,lng:33.38,major:false,
+ current:'Costa do Mar Vermelho, Sinai',
+ verse:'Números 33:10',
+ desc:'Acampamento às margens do Mar Vermelho após Elim. Momento de contemplação do mar que testemunhou o maior milagre do êxodo.',
+ maps:'https://maps.google.com/?q=28.40,33.38'},
+{id:8,st:2,name:'Deserto de Sim',heb:'מִדְבַּר סִין',lat:28.22,lng:33.62,major:true,
+ current:'Deserto de Sim, Sinai',
+ verse:'Êxodo 16:1; Números 33:11',
+ desc:'Aqui Deus envia o maná pela primeira vez. Lição de dependência diária: "Colhem o suficiente para cada dia." O maná não pode ser estocado — exceto na sexta, para o sábado.',
+ maps:'https://maps.google.com/?q=28.22,33.62'},
+{id:9,st:2,name:'Dofca',heb:'דָּפְקָה',lat:28.45,lng:33.72,major:false,
+ current:'Região de Serabit el-Khadim, Sinai',
+ verse:'Números 33:12',
+ desc:'Parada de jornada no caminho para Refidim, possivelmente próxima às minas de turquesa do Sinai.',
+ maps:'https://maps.google.com/?q=28.45,33.72'},
+{id:10,st:2,name:'Alus',heb:'אָלוּשׁ',lat:28.60,lng:33.82,major:false,
+ current:'Sinai central',
+ verse:'Números 33:13',
+ desc:'Mais uma parada no caminho. Cada parada no deserto tem um propósito pedagógico, mesmo as que o texto não detalha.',
+ maps:'https://maps.google.com/?q=28.60,33.82'},
+{id:11,st:2,name:'Refidim',heb:'רְפִידִים',lat:28.73,lng:33.97,major:true,
+ current:'Wadi Feiran, Sinai',
+ verse:'Êxodo 17:1-16; Números 33:14',
+ desc:'Três milagres: (1) água brotando da rocha; (2) batalha com Amaleque — vitória depende dos braços levantados de Moisés; (3) o altar Jeová-Nissi. Primeiro encontro com a guerra espiritual no deserto.',
+ maps:'https://maps.google.com/?q=28.73,33.97'},
+// STATION 3
+{id:12,st:3,name:'Deserto do Sinai',heb:'מִדְבַּר סִינַי',lat:28.55,lng:33.92,major:true,
+ current:'Planície em frente ao Jebel Musa, Sinai',
+ verse:'Êxodo 19:1-2; Números 33:15',
+ desc:'Israel acampa em frente ao Monte Sinai por aproximadamente um ano. Aqui recebem a Lei, constroem o Tabernáculo, e são constituídos como nação diante de Deus.',
+ maps:'https://maps.google.com/?q=28.55,33.92'},
+{id:13,st:3,name:'Monte Sinai (Horeb)',heb:'הַר סִינַי',lat:28.53,lng:33.97,major:true,
+ current:'Jebel Musa, Sinai (2285m)',
+ verse:'Êxodo 19:3-20; Êxodo 20:1-17',
+ desc:'O coração da Aliança. Trovões, raios, fumaça, trombetas. Os Dez Mandamentos gravados por Deus em tábuas de pedra. O Tabernáculo projetado por Deus. O bezerro de ouro e a renovação da Aliança. Ano mais intenso da jornada.',
+ maps:'https://maps.google.com/?q=28.53,33.97'},
+{id:14,st:3,name:'Quibrote-Hatavaá',heb:'קִבְרוֹת הַתַּאֲוָה',lat:28.60,lng:34.02,major:true,
+ current:'Nordeste do Monte Sinai',
+ verse:'Números 11:1-35; Números 33:16',
+ desc:'"Túmulos da Concupiscência." O povo se cansa do maná e pede carne. Deus envia codornizes em excesso — quem comeu com cobiça morre de praga. Lição: Deus atender pode ser julgamento quando o coração está errado.',
+ maps:'https://maps.google.com/?q=28.60,34.02'},
+{id:15,st:3,name:'Hazerote',heb:'חֲצֵרֹות',lat:29.00,lng:34.38,major:true,
+ current:'Possivelmente Ain Hudera, Sinai',
+ verse:'Números 12:1-16; Números 33:17',
+ desc:'Miriã e Arão falam contra Moisés por causa de sua esposa cusita. Deus defende Moisés: "Com ele falo face a face." Miriã é atingida de lepra e curada após 7 dias de exclusão, mediante a intercessão de Moisés.',
+ maps:'https://maps.google.com/?q=29.00,34.38'},
+// STATION 4 — 18 stops (16-33)
+{id:16,st:4,name:'Ritmá (Cades-Barneia)',heb:'רִתְמָה',lat:30.65,lng:34.43,major:true,
+ current:'Ain Qadeis / Ain el-Qudeirat, Negev',
+ verse:'Números 13:26; Números 33:18',
+ desc:'MOMENTO DECISIVO. A missão dos 12 espias parte daqui. Após 40 dias, os espias voltam. Dez trazem relatório de medo; Calebe e Josué trazem fé. O povo escolhe o medo — e paga 40 anos de julgamento.',
+ maps:'https://maps.google.com/?q=30.65,34.43'},
+{id:17,st:4,name:'Rimom-Perece',heb:'רִמֹּן פָּרֶץ',lat:30.42,lng:34.62,major:false,
+ current:'Negev, Israel',
+ verse:'Números 33:19',
+ desc:'Uma das paradas durante os 38 anos de peregrinação após Cades-Barneia. Localização exata incerta.',
+ maps:'https://maps.google.com/?q=30.42,34.62'},
+{id:18,st:4,name:'Libna',heb:'לִבְנָה',lat:30.22,lng:34.73,major:false,
+ current:'Negev/Sinai',
+ verse:'Números 33:20',
+ desc:'Parada durante a peregrinação. O povo vagava sem destino fixo — punição e processo simultâneos.',
+ maps:'https://maps.google.com/?q=30.22,34.73'},
+{id:19,st:4,name:'Rissa',heb:'רִסָּה',lat:30.05,lng:34.82,major:false,
+ current:'Sinai/Negev',
+ verse:'Números 33:21',
+ desc:'Uma das paradas anônimas da geração que morreu no deserto.',
+ maps:'https://maps.google.com/?q=30.05,34.82'},
+{id:20,st:4,name:'Queelata',heb:'קְהֵלָתָה',lat:29.85,lng:34.88,major:false,
+ current:'Sinai',
+ verse:'Números 33:22',
+ desc:'Parada durante a peregrinação dos 38 anos.',
+ maps:'https://maps.google.com/?q=29.85,34.88'},
+{id:21,st:4,name:'Monte Sefer',heb:'הַר שָׁפֶר',lat:29.65,lng:34.93,major:false,
+ current:'Região montanhosa do Sinai',
+ verse:'Números 33:23',
+ desc:'Monte de localização desconhecida. Nome significa "belo" ou "agradável".',
+ maps:'https://maps.google.com/?q=29.65,34.93'},
+{id:22,st:4,name:'Harada',heb:'חֲרָדָה',lat:29.45,lng:35.02,major:false,
+ current:'Sinai/Arábia',
+ verse:'Números 33:24',
+ desc:'Nome significa "tremor". Mais uma parada esquecida pelo tempo, assim como a geração que ali acampou.',
+ maps:'https://maps.google.com/?q=29.45,35.02'},
+{id:23,st:4,name:'Macelote',heb:'מַקְהֵלֹת',lat:29.25,lng:35.08,major:false,
+ current:'Sinai/Arábia',
+ verse:'Números 33:25',
+ desc:'Nome significa "assembleias". Onde o povo se reunia em assembleia durante a peregrinação.',
+ maps:'https://maps.google.com/?q=29.25,35.08'},
+{id:24,st:4,name:'Taate',heb:'תַּחַת',lat:29.05,lng:35.13,major:false,
+ current:'Deserto da Arábia',
+ verse:'Números 33:26',
+ desc:'Parada de peregrinação.',
+ maps:'https://maps.google.com/?q=29.05,35.13'},
+{id:25,st:4,name:'Tera',heb:'תָּרַח',lat:28.85,lng:35.17,major:false,
+ current:'Deserto da Arábia',
+ verse:'Números 33:27',
+ desc:'Parada de peregrinação nos anos de julgamento.',
+ maps:'https://maps.google.com/?q=28.85,35.17'},
+{id:26,st:4,name:'Mitca',heb:'מִתְקָה',lat:28.65,lng:35.20,major:false,
+ current:'Região de Aqaba',
+ verse:'Números 33:28',
+ desc:'Nome significa "doçura". Talvez um oásis com água ou frutos doces.',
+ maps:'https://maps.google.com/?q=28.65,35.20'},
+{id:27,st:4,name:'Hasmona',heb:'חַשְׁמֹנָה',lat:29.00,lng:35.00,major:false,
+ current:'Região entre Sinai e Negev',
+ verse:'Números 33:29',
+ desc:'Parada de peregrinação.',
+ maps:'https://maps.google.com/?q=29.00,35.00'},
+{id:28,st:4,name:'Moserote',heb:'מֹסֵרוֹת',lat:29.50,lng:34.80,major:false,
+ current:'Sinai nordeste',
+ verse:'Números 33:30; Deuteronômio 10:6',
+ desc:'Em Dt 10:6 é mencionado como onde Arão morreu — possivelmente a mesma localidade que Monte Hor.',
+ maps:'https://maps.google.com/?q=29.50,34.80'},
+{id:29,st:4,name:'Bene-Jaacã',heb:'בְּנֵי יַעֲקָן',lat:29.75,lng:34.92,major:false,
+ current:'Deserto de Zim, Negev',
+ verse:'Números 33:31',
+ desc:'Nome significa "filhos de Jaacã". Possível localização na área do Negev.',
+ maps:'https://maps.google.com/?q=29.75,34.92'},
+{id:30,st:4,name:'Monte Gidgade',heb:'חֹר הַגִּדְגָּד',lat:29.62,lng:35.05,major:false,
+ current:'Região do Arabá',
+ verse:'Números 33:32; Deuteronômio 10:7',
+ desc:'Em Deuteronômio chamado de Gudgodá. Parada na região do Arabá.',
+ maps:'https://maps.google.com/?q=29.62,35.05'},
+{id:31,st:4,name:'Jotbata',heb:'יָטְבָּתָה',lat:29.88,lng:34.98,major:false,
+ current:'Tabeah, perto de Eilat',
+ verse:'Números 33:33; Deuteronômio 10:7',
+ desc:'"Terra de ribeiros de águas." Provavelmente um oásis na região de Eilat/Aqaba com abundância de água.',
+ maps:'https://maps.google.com/?q=29.88,34.98'},
+{id:32,st:4,name:'Abrona',heb:'עַבְרֹנָה',lat:29.75,lng:34.90,major:false,
+ current:'Próximo a Eilat',
+ verse:'Números 33:34',
+ desc:'Parada na rota que desce ao Golfo de Aqaba, próxima ao porto de Eziom-Geber.',
+ maps:'https://maps.google.com/?q=29.75,34.90'},
+{id:33,st:5,name:'Eziom-Geber / Cades',heb:'עֶצְיֹן גָּבֶר / קָדֵשׁ',lat:29.55,lng:34.95,major:true,
+ current:'Tell el-Kheleifeh, Aqaba / Ain Qadeis',
+ verse:'Números 33:35-36; Números 20:1',
+ desc:'Eziom-Geber era o porto no Golfo de Aqaba. De lá, Israel retornou a Cades (Números 20), completando 38 anos de peregrinação. Em Cades: Miriã morre; Moisés peca ao ferir a pedra. Fim da Estação 5.',
+ maps:'https://maps.google.com/?q=29.55,34.95'},
+// STATION 6
+{id:34,st:6,name:'Monte Hor',heb:'הֹר הָהָר',lat:30.32,lng:35.43,major:true,
+ current:'Jebel Harun, perto de Petra, Jordânia',
+ verse:'Números 20:22-29; Números 33:37-39',
+ desc:'Arão morre aqui com 123 anos. As vestes sacerdotais são transferidas para Eleazar, seu filho. Fim simbólico da geração do Êxodo. A travessia do Ribeiro Zerede marca o início da nova geração (Dt 2:13-14).',
+ maps:'https://maps.google.com/?q=30.32,35.43'},
+{id:35,st:6,name:'Zalmona',heb:'צַלְמֹנָה',lat:30.48,lng:35.55,major:false,
+ current:'Wadi Arabá, Jordânia',
+ verse:'Números 33:41',
+ desc:'Primeira parada após Monte Hor. Na rota sul, onde o povo murmurou e Deus enviou as serpentes ardentes.',
+ maps:'https://maps.google.com/?q=30.48,35.55'},
+{id:36,st:6,name:'Funon',heb:'פּוּנֹן',lat:30.62,lng:35.58,major:true,
+ current:'Khirbet Feinan, Jordânia',
+ verse:'Números 21:4-9; Números 33:42',
+ desc:'Região de minas de cobre na antiguidade. Aqui ocorre o episódio da Serpente de Bronze: o povo murmura, Deus envia serpentes ardentes, Moisés faz a serpente de bronze levantada num poste — tipo da Crucificação de Cristo (Jo 3:14).',
+ maps:'https://maps.google.com/?q=30.62,35.58'},
+{id:37,st:6,name:'Obote',heb:'אֹבֹת',lat:30.88,lng:35.65,major:false,
+ current:'Wadi el-Hasa, Jordânia',
+ verse:'Números 21:10-11; Números 33:43',
+ desc:'Parada após as vitórias iniciais da nova geração. A rota agora contorna Edom pelo leste, subindo pelo Arabá.',
+ maps:'https://maps.google.com/?q=30.88,35.65'},
+{id:38,st:6,name:'Ije-Abarim',heb:'עִיֵּי הָעֲבָרִים',lat:31.12,lng:35.68,major:true,
+ current:'Fronteira de Moabe, Jordânia',
+ verse:'Números 21:11; Números 33:44',
+ desc:'"Ruínas de Abarim." Na fronteira de Moabe. Aqui Israel começa a cantar — o Cântico do Poço (Nm 21:17): "Brota ó Poço! Cantem para ele!" Sinal da nova geração vitoriosa.',
+ maps:'https://maps.google.com/?q=31.12,35.68'},
+{id:39,st:6,name:'Dibom-Gade',heb:'דִּיבֹן גָּד',lat:31.50,lng:35.77,major:true,
+ current:'Dhiban, Jordânia',
+ verse:'Números 21:24-25; Números 33:45',
+ desc:'Primeiro território conquistado do outro lado — terra de Seom, rei dos amorreus, derrotado por Israel. A nova geração prova sua fé em batalha.',
+ maps:'https://maps.google.com/?q=31.50,35.77'},
+{id:40,st:6,name:'Almom-Diblataim',heb:'עַלְמֹן דִּבְלָתַיְמָה',lat:31.65,lng:35.65,major:false,
+ current:'Khirbet Deleilat, Jordânia',
+ verse:'Números 33:46',
+ desc:'Parada no território de Moabe, próxima ao destino final. A jornada está quase concluída.',
+ maps:'https://maps.google.com/?q=31.65,35.65'},
+// STATION 7
+{id:41,st:7,name:'Montes Abarim (Monte Nebo)',heb:'הָרֵי הָעֲבָרִים',lat:31.78,lng:35.73,major:true,
+ current:'Monte Nebo, Jordânia (817m)',
+ verse:'Números 33:47; Deuteronômio 34:1-8',
+ desc:'Moisés sobe ao Monte Nebo e contempla toda a Terra Prometida: Jericó, o Neguebe, o Mediterrâneo. Morre com 120 anos, com os olhos ainda nítidos. Deus mesmo o enterra — o túmulo nunca foi encontrado.',
+ maps:'https://maps.google.com/?q=31.78,35.73'},
+{id:42,st:7,name:'Campinas de Moabe',heb:'עַרְבוֹת מוֹאָב',lat:31.83,lng:35.57,major:true,
+ current:'Planícies do Jordão, frente a Jericó, Jordânia',
+ verse:'Números 33:48-49; Josué 3:14-17',
+ desc:'DESTINO FINAL. Israel acampa às margens do Rio Jordão, em frente a Jericó. A transferência de liderança para Josué é completada. Em Josué 3, o Jordão para suas águas e toda a nação atravessa — segundo batismo de ruptura. A Terra Prometida, finalmente.',
+ maps:'https://maps.google.com/?q=31.83,35.57'},
+];
+
+// ── Q&A KNOWLEDGE BASE ──────────────────────────────
+const KB = STATIONS.flatMap(st => [
+  {station:st.id,text:st.theme+' '+st.subtitle+' '+st.summary,type:'summary'},
+  {station:st.id,text:st.fullDescription.replace(/<[^>]+>/g,''),type:'full'},
+  ...st.verses.map(v=>({station:st.id,text:v.ref+' '+v.text,type:'verse',ref:v.ref,link:v.link})),
+  {station:st.id,text:st.josephus.replace(/<[^>]+>/g,''),type:'josephus'},
+  ...st.commentaries.map(c=>({station:st.id,text:c.author+': '+c.text,type:'commentary',author:c.author})),
+]).concat(STOPS.map(s=>({station:s.st,text:s.name+' '+s.heb+' '+s.desc+' '+s.verse,type:'stop',stopId:s.id})));
+
+// ═══════════════════════════════════════
+//  MAP INIT
+// ═══════════════════════════════════════
+const map = L.map('map',{
+  center:[29.5,34.5], zoom:6,
+  zoomControl:true, attributionControl:false
+});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+  subdomains:'abcd', maxZoom:19
+}).addTo(map);
+
+// Route polyline
+const routeCoords = STOPS.map(s=>[s.lat,s.lng]);
+L.polyline(routeCoords,{color:'rgba(212,160,23,0.5)',weight:2,dashArray:'6,4'}).addTo(map);
+
+// Markers
+const markerLayer = L.layerGroup().addTo(map);
+
+function createMarker(stop){
+  const st = STATIONS[stop.st-1];
+  const color = st.color;
+  const el = document.createElement('div');
+  el.className = 'map-pin'+(stop.major?' major':'');
+  el.style.background = color;
+  el.style.boxShadow = `0 2px 8px rgba(0,0,0,.5), 0 0 12px ${color}66`;
+  el.textContent = stop.id;
+  el.title = stop.name;
+
+  const icon = L.divIcon({html:el.outerHTML, className:'',iconSize:[stop.major?38:32,stop.major?38:32],iconAnchor:[stop.major?19:16,stop.major?19:16]});
+  const marker = L.marker([stop.lat,stop.lng],{icon}).addTo(markerLayer);
+
+  marker.on('click',()=>{
+    showStop(stop);
+    map.setView([stop.lat,stop.lng],8,{animate:true});
+  });
+  return marker;
+}
+
+STOPS.forEach(createMarker);
+
+// ═══════════════════════════════════════
+//  UI
+// ═══════════════════════════════════════
+const panel = document.getElementById('panel');
+const panelBody = document.getElementById('panelBody');
+const panelClose = document.getElementById('panelClose');
+
+panelClose.addEventListener('click',()=>{panel.classList.remove('open')});
+
+function openPanel(html){
+  panelBody.innerHTML = html;
+  panel.classList.add('open');
+  panelBody.scrollTop = 0;
+}
+
+function videoThumb(videoId, color){
+  return `<div class="p-video-wrap">
+    <div class="p-video-thumb" onclick="this.outerHTML='<iframe src=\\'https://www.youtube.com/embed/${videoId}?autoplay=1\\' frameborder=\\'0\\' allowfullscreen allow=\\'autoplay; encrypted-media\\'></iframe>'">
+      <img src="https://img.youtube.com/vi/${videoId}/hqdefault.jpg" alt="Thumbnail do vídeo">
+      <div class="yt-play"></div>
+    </div>
+  </div>`;
+}
+
+function verseHtml(verses){
+  return verses.map(v=>`
+    <div class="verse-item">
+      <a class="verse-ref" href="${v.link}" target="_blank" rel="noopener">${v.ref} ↗</a>
+      <div class="verse-text">${v.text}</div>
+    </div>`).join('');
+}
+
+function imgHtml(images){
+  if(!images||!images.length) return '';
+  const items = images.map((img,i)=>`
+    <div class="img-item${i===0?' img-item-wide':''}">
+      <img src="${img.url}" alt="${img.caption}" loading="lazy"
+        onerror="this.style.display='none';this.nextElementSibling.style.display='none';this.parentElement.querySelector('.img-placeholder').style.display='flex'">
+      <div class="img-caption">${img.caption} — ${img.credit}</div>
+      <div class="img-placeholder" style="display:none">🏜️<span>${img.caption}</span></div>
+    </div>`).join('');
+  return `<div class="img-grid">${items}</div>`;
+}
+
+function showStation(stationId){
+  const st = STATIONS[stationId-1];
+  const c = st.color;
+  const html = `
+    <div style="background:linear-gradient(135deg,${c}33,${c}11);padding:20px 16px 12px;border-bottom:1px solid ${c}44">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <span style="font-size:1.8rem">${st.emoji}</span>
+        <div>
+          <div style="font-size:.68rem;font-weight:700;color:${c};text-transform:uppercase;letter-spacing:.1em">${st.name}</div>
+          <div class="p-title" style="margin:2px 0 0">${st.theme}</div>
+          <div class="p-subtitle">${st.subtitle}</div>
+        </div>
+      </div>
+    </div>
+
+    ${videoThumb(st.videoId, c)}
+
+    ${st.chapterText?`<div class="chapter-box">
+      <div class="chapter-label">📋 ${st.chapterTitle||'Descrição da Estação'}</div>
+      <div class="chapter-text">${st.chapterText}</div>
+    </div>`:''}
+
+    <div class="p-section">
+      <div class="p-section-title">📜 Resumo</div>
+      <div class="p-text"><p>${st.summary}</p></div>
+    </div>
+
+    <div class="p-section">
+      <div class="p-section-title">📖 Estudo Completo</div>
+      <div class="p-text">${st.fullDescription}</div>
+    </div>
+
+    <div class="p-section">
+      <div class="p-section-title">📚 Livros Bíblicos Referenciados</div>
+      <div class="books-list">${st.bibleBooks.map(b=>`<span class="book-tag">${b}</span>`).join('')}</div>
+    </div>
+
+    <div class="p-section">
+      <div class="p-section-title">🔗 Versículos-Chave</div>
+      <div class="verse-list">${verseHtml(st.verses)}</div>
+    </div>
+
+    <div class="p-section">
+      <div class="p-section-title">🏛️ Flávio Josefo</div>
+      <div class="josephus-box">${st.josephus}</div>
+    </div>
+
+    <div class="p-section">
+      <div class="p-section-title">💬 Comentários Bíblicos</div>
+      ${st.commentaries.map(co=>`
+        <div class="comment-item">
+          <div class="comment-author">${co.author}</div>
+          <div class="comment-source">${co.source}</div>
+          <div class="comment-text">${co.text}</div>
+        </div>`).join('')}
+    </div>
+
+    <div class="p-section">
+      <div class="p-section-title">📷 Imagens dos Locais Atuais</div>
+      ${imgHtml(st.images)}
+    </div>
+
+    ${st.subsidioTeologico?`<div class="p-section">
+      <div class="p-section-title">🗺️ Subsídio Teológico</div>
+      <div class="subsidio-box">
+        <div class="p-text">${st.subsidioTeologico}</div>
+        <span class="subsidio-source">📚 Fonte: ${st.subsidioFonte||'Atlas Bíblico, Yohanan Aharoni et al. CPAD, 1999.'}</span>
+      </div>
+    </div>`:''}
+
+    <div class="question-box">
+      <div class="question-label">🌱 O que aprendi nesta estação?</div>
+      <div class="question-text">${st.question}</div>
+      <textarea class="question-answer" placeholder="Escreva sua reflexão aqui..."></textarea>
+    </div>
+    <div style="height:20px"></div>
+  `;
+  openPanel(html);
+}
+
+function showStop(stop){
+  const st = STATIONS[stop.st-1];
+  const c = st.color;
+  const html = `
+    <div style="background:linear-gradient(135deg,${c}22,#1e1000);padding:16px">
+      <div style="font-size:.65rem;font-weight:700;color:${c};text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px">
+        ${st.emoji} ${st.name} · Parada ${stop.id} de 42
+      </div>
+      <h2 style="font-family:'Cinzel',serif;font-size:1.2rem;color:#f0c040;margin-bottom:2px">${stop.name}</h2>
+      ${stop.heb?`<div style="font-size:1.1rem;color:#c9b89a;margin-bottom:6px;direction:rtl">${stop.heb}</div>`:''}
+      <div style="font-size:.75rem;color:#c9b89a;margin-bottom:10px">📍 ${stop.current}</div>
+      <p style="font-family:'Crimson Pro',serif;font-size:.95rem;line-height:1.65;color:#f5ebe0">${stop.desc}</p>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <a class="maps-link" href="${stop.maps}" target="_blank" rel="noopener">🗺️ Ver no Google Maps</a>
+      </div>
+      ${stop.verse?`<div style="margin-top:10px;font-size:.75rem;color:${c}">📖 ${stop.verse}</div>`:''}
+    </div>
+    <div style="padding:16px;border-top:1px solid var(--border)">
+      <button class="open-station-btn" onclick="showStation(${stop.st})" style="display:block;width:100%;padding:10px;text-align:center;background:${c}22;border:1px solid ${c}66;border-radius:6px;color:${c === '#d4a017' ? '#f0c040' : c};font-size:.8rem;font-weight:600;cursor:pointer">
+        ${st.emoji} Ver Estação Completa: ${st.name} — ${st.theme} →
+      </button>
+    </div>
+  `;
+  openPanel(html);
+}
+
+// ── Station tabs ─────────────────────────────────────
+const tabs = document.getElementById('stationTabs');
+STATIONS.forEach(st=>{
+  const btn = document.createElement('button');
+  btn.className = 'stab';
+  btn.style.setProperty('--c',st.color);
+  btn.innerHTML = `${st.emoji} ${st.name}`;
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.stab').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    btn.style.background = st.color+'22';
+    btn.style.borderColor = st.color;
+    btn.style.color = '#fff';
+    const stops = STOPS.filter(s=>s.st===st.id);
+    if(stops.length){
+      const lats = stops.map(s=>s.lat);
+      const lngs = stops.map(s=>s.lng);
+      map.fitBounds([[Math.min(...lats)-0.5,Math.min(...lngs)-0.5],[Math.max(...lats)+0.5,Math.max(...lngs)+0.5]],{animate:true});
+    }
+    showStation(st.id);
+  });
+  tabs.appendChild(btn);
+});
+
+// ── Legend ───────────────────────────────────────────
+const legend = document.getElementById('legend');
+legend.innerHTML = '<div class="legend-title">7 Estações</div>' +
+  STATIONS.map(st=>`
+    <div class="legend-item" style="cursor:pointer" onclick="showStation(${st.id})">
+      <div class="legend-dot" style="background:${st.color}"></div>
+      <div class="legend-label">${st.emoji} ${st.name}</div>
+    </div>`).join('');
+
+// ── Q&A ──────────────────────────────────────────────
+const qaOverlay = document.getElementById('qaOverlay');
+document.getElementById('btnQA').addEventListener('click',()=>qaOverlay.classList.add('open'));
+document.getElementById('qaClose').addEventListener('click',()=>qaOverlay.classList.remove('open'));
+qaOverlay.addEventListener('click',e=>{if(e.target===qaOverlay)qaOverlay.classList.remove('open')});
+
+function normalize(s){ return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); }
+
+const STOPWORDS = new Set([
+  'que','com','por','para','uma','dos','dos','das','nos','nas','seu','sua','seus','suas',
+  'ele','ela','eles','elas','tem','ter','foi','ser','mas','num','numa','esse','essa',
+  'isso','isto','aqui','ali','esta','este','estes','essas','como','mais','bem','nao',
+  'vai','era','ate','sem','sob','pois','quando','onde','quem','qual','cujo','cada',
+  'tudo','todo','todos','toda','todas','muito','muita','muitos','muitas','outro','outra',
+  'mesmo','mesma','qual','voce','isso','deus','povo','israel','senhor'
+]);
+
+function extractSnippet(text, words, maxLen=220){
+  const lower = normalize(text);
+  // find the position of the best (earliest) keyword match
+  let bestPos = -1;
+  words.forEach(w=>{ const i=lower.indexOf(w); if(i!==-1&&(bestPos===-1||i<bestPos)) bestPos=i; });
+  if(bestPos===-1) return text.substring(0,maxLen)+(text.length>maxLen?'…':'');
+  const start = Math.max(0, bestPos-60);
+  const end   = Math.min(text.length, start+maxLen);
+  return (start>0?'…':'')+text.substring(start,end)+(end<text.length?'…':'');
+}
+
+function qaSearch(query){
+  const words = normalize(query).replace(/[?!.,;:'"()]/g,'').split(/\s+/).filter(w=>w.length>3 && !STOPWORDS.has(w));
+  if(!words.length) return [];
+  // type weight: precise answers first, long descriptions last
+  const typeW = {verse:2.5, stop:2, josephus:1.3, commentary:1.3, summary:1, full:0.4};
+  const scored = KB.map(item=>{
+    const t = normalize(item.text);
+    let matches = 0;
+    words.forEach(w=>{ matches += t.split(w).length-1; });
+    if(!matches) return null;
+    const density = matches / Math.sqrt(t.length);
+    const score = density * (typeW[item.type]||1);
+    return {...item, score, snippet: extractSnippet(item.text, words)};
+  }).filter(Boolean).sort((a,b)=>b.score-a.score);
+  // keep top 4, deduplicate by station+type to avoid flooding
+  const seen = new Set();
+  const out = [];
+  for(const r of scored){
+    const key = r.station+':'+r.type+(r.ref||r.stopId||'');
+    if(!seen.has(key)){ seen.add(key); out.push(r); }
+    if(out.length>=4) break;
+  }
+  return out;
+}
+
+function formatAnswer(results, query){
+  if(!results.length) return `<p>Não encontrei informações sobre "<em>${query}</em>". Tente: locais (Mara, Sinai, Cades), personagens (Moisés, Calebe, Josué) ou temas (maná, serpente, lei, aliança).</p>`;
+  const byStation = {};
+  results.forEach(r=>{
+    if(!byStation[r.station]) byStation[r.station]={st:STATIONS[r.station-1],items:[]};
+    byStation[r.station].items.push(r);
+  });
+  let html = '';
+  Object.values(byStation).forEach(({st,items})=>{
+    html += `<strong style="color:${st.color}">${st.emoji} ${st.name} — ${st.theme}</strong><br>`;
+    items.forEach(item=>{
+      if(item.type==='verse' && item.ref){
+        html += `📖 <a href="${item.link}" target="_blank" style="color:#f0c040">${item.ref}</a>: <em>${item.snippet}</em><br>`;
+      } else if(item.type==='josephus'){
+        html += `🏛️ Josefo: <em>${item.snippet}</em><br>`;
+      } else if(item.type==='commentary'){
+        html += `💬 ${item.author}: <em>${item.snippet}</em><br>`;
+      } else if(item.type==='stop'){
+        const stop = STOPS.find(s=>s.id===item.stopId);
+        if(stop) html += `📍 <strong>${stop.name}</strong>: ${item.snippet}<br>`;
+      } else {
+        html += `<em>${item.snippet}</em><br>`;
+      }
+    });
+    html += `<a href="#" onclick="showStation(${st.id});document.getElementById('qaOverlay').classList.remove('open');return false" style="color:${st.color};font-size:.8em">→ Ver ${st.name} completa</a><br><br>`;
+  });
+  return html;
+}
+
+function sendQA(){
+  const input = document.getElementById('qaInput');
+  const msgs = document.getElementById('qaMsgs');
+  const q = input.value.trim();
+  if(!q) return;
+  msgs.innerHTML += `<div class="qa-msg user">${q}</div>`;
+  input.value = '';
+  const results = qaSearch(q);
+  setTimeout(()=>{
+    msgs.innerHTML += `<div class="qa-msg bot">${formatAnswer(results,q)}</div>`;
+    msgs.scrollTop = msgs.scrollHeight;
+  },400);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+document.getElementById('qaSend').addEventListener('click',sendQA);
+document.getElementById('qaInput').addEventListener('keydown',e=>{if(e.key==='Enter') sendQA()});
+
+// Open first station on load
+window.addEventListener('load',()=>{
+  setTimeout(()=>showStation(1),800);
+});
+</script>
+</body>
+</html>

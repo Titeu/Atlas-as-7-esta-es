@@ -291,6 +291,16 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);fon
 }
 .map-pin:hover{transform:scale(1.28);animation:none;box-shadow:0 5px 22px rgba(26,45,62,.5)}
 .map-pin.major{width:36px;height:36px;font-size:.75rem;border-width:2.5px}
+.map-pin.highlighted{
+  transform:scale(1.55)!important;animation:pinActive 1.8s ease-in-out infinite!important;
+  border-color:#fff!important;border-width:2.5px!important;
+  z-index:9000!important;
+}
+.map-pin.dimmed{opacity:.2;transform:scale(.8)!important;animation:none!important;filter:grayscale(.5)}
+@keyframes pinActive{
+  0%,100%{box-shadow:0 3px 14px rgba(26,45,62,.5),0 0 0 0 rgba(255,255,255,.7)}
+  55%{box-shadow:0 3px 14px rgba(26,45,62,.5),0 0 0 14px rgba(255,255,255,0)}
+}
 @keyframes pinPulse{
   0%,100%{box-shadow:0 2px 10px rgba(26,45,62,.38),0 0 0 0 rgba(74,111,143,.45)}
   55%{box-shadow:0 2px 10px rgba(26,45,62,.38),0 0 0 11px rgba(74,111,143,0)}
@@ -922,6 +932,7 @@ L.polyline(routeCoords,{color:'rgba(74,111,143,0.55)',weight:2,dashArray:'6,4'})
 
 // Markers
 const markerLayer = L.layerGroup().addTo(map);
+const stopMarkers = new Map(); // stopId -> {marker, stop}
 
 function createMarker(stop){
   const st = STATIONS[stop.st-1];
@@ -935,6 +946,7 @@ function createMarker(stop){
 
   const icon = L.divIcon({html:el.outerHTML, className:'',iconSize:[stop.major?38:32,stop.major?38:32],iconAnchor:[stop.major?19:16,stop.major?19:16]});
   const marker = L.marker([stop.lat,stop.lng],{icon}).addTo(markerLayer);
+  stopMarkers.set(stop.id, {marker, stop});
 
   marker.on('click',()=>{
     showStop(stop);
@@ -945,6 +957,33 @@ function createMarker(stop){
 
 STOPS.forEach(createMarker);
 
+function getPin(marker){
+  const el = marker.getElement();
+  return el ? (el.querySelector('.map-pin') || el.firstElementChild) : null;
+}
+
+function highlightStation(stationId){
+  stopMarkers.forEach(({marker, stop})=>{
+    const pin = getPin(marker);
+    if(!pin) return;
+    if(stop.st === stationId){
+      pin.classList.remove('dimmed');
+      pin.classList.add('highlighted');
+    } else {
+      pin.classList.remove('highlighted');
+      pin.classList.add('dimmed');
+    }
+  });
+}
+
+function clearHighlight(){
+  stopMarkers.forEach(({marker})=>{
+    const pin = getPin(marker);
+    if(!pin) return;
+    pin.classList.remove('highlighted','dimmed');
+  });
+}
+
 // ═══════════════════════════════════════
 //  UI
 // ═══════════════════════════════════════
@@ -952,7 +991,14 @@ const panel = document.getElementById('panel');
 const panelBody = document.getElementById('panelBody');
 const panelClose = document.getElementById('panelClose');
 
-panelClose.addEventListener('click',()=>{panel.classList.remove('open')});
+panelClose.addEventListener('click',()=>{
+  panel.classList.remove('open');
+  clearHighlight();
+  document.querySelectorAll('.stab').forEach(b=>{
+    b.classList.remove('active');
+    b.style.background=''; b.style.borderColor=''; b.style.color='';
+  });
+});
 
 function openPanel(html){
   panelBody.innerHTML = html;
@@ -1097,23 +1143,29 @@ function showStop(stop){
 
 // ── Station tabs ─────────────────────────────────────
 const tabs = document.getElementById('stationTabs');
+tabs.addEventListener('wheel',e=>{e.preventDefault();tabs.scrollLeft+=e.deltaY||e.deltaX;},{passive:false});
 STATIONS.forEach(st=>{
   const btn = document.createElement('button');
   btn.className = 'stab';
   btn.style.setProperty('--c',st.color);
   btn.innerHTML = `${st.emoji} ${st.name}`;
   btn.addEventListener('click',()=>{
-    document.querySelectorAll('.stab').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.stab').forEach(b=>{
+      b.classList.remove('active');
+      b.style.background=''; b.style.borderColor=''; b.style.color='';
+    });
     btn.classList.add('active');
-    btn.style.background = st.color+'22';
+    btn.style.background = st.color;
     btn.style.borderColor = st.color;
     btn.style.color = '#fff';
+    btn.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
     const stops = STOPS.filter(s=>s.st===st.id);
     if(stops.length){
       const lats = stops.map(s=>s.lat);
       const lngs = stops.map(s=>s.lng);
-      map.fitBounds([[Math.min(...lats)-0.5,Math.min(...lngs)-0.5],[Math.max(...lats)+0.5,Math.max(...lngs)+0.5]],{animate:true});
+      map.fitBounds([[Math.min(...lats)-.5,Math.min(...lngs)-.5],[Math.max(...lats)+.5,Math.max(...lngs)+.5]],{animate:true});
     }
+    highlightStation(st.id);
     showStation(st.id);
   });
   tabs.appendChild(btn);
